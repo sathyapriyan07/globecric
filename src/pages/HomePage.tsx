@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Box, Button, Container, Tab, Tabs, Typography } from '@mui/material';
 import { Link, NavLink } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { GlobalSearch } from '../components/home/GlobalSearch';
@@ -119,7 +120,7 @@ function MatchCard({ match }: { match: CricketMatch }) {
     <Link
       to={`/matches/${match.id}`}
       aria-label={`Open scorecard: ${getTeamName(match, 'home')} versus ${getTeamName(match, 'away')}`}
-      className="grid gap-3 py-4 text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa] sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1.8fr)_minmax(180px,1fr)] sm:items-center sm:gap-5 sm:py-5"
+      className="grid gap-3 py-4 text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1.8fr)_minmax(180px,1fr)] sm:items-center sm:gap-5 sm:py-5"
     >
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="min-w-0 truncate text-[11px] text-muted-foreground">
@@ -137,7 +138,7 @@ function MatchCard({ match }: { match: CricketMatch }) {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
           <TeamIdentity match={match} side="home" />
           <div className="text-center">
-            <span className={`block whitespace-nowrap font-display text-base font-semibold ${winningSide === 'home' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
+            <span className={`block whitespace-nowrap font-display text-base font-semibold ${winningSide === 'home' ? 'text-primary' : 'text-foreground'}`}>
               {homeInnings ? `${homeInnings.total_runs}/${homeInnings.total_wickets}` : '—'}
             </span>
             <span className="mt-1 block whitespace-nowrap text-[10px] text-muted-foreground">{homeInnings ? `${homeInnings.overs} overs` : 'Overs unavailable'}</span>
@@ -146,7 +147,7 @@ function MatchCard({ match }: { match: CricketMatch }) {
         <span className="text-center text-[11px] font-medium text-muted-foreground">v</span>
         <div className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-center gap-2">
           <div className="text-center">
-            <span className={`block whitespace-nowrap font-display text-base font-semibold ${winningSide === 'away' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
+            <span className={`block whitespace-nowrap font-display text-base font-semibold ${winningSide === 'away' ? 'text-primary' : 'text-foreground'}`}>
               {awayInnings ? `${awayInnings.total_runs}/${awayInnings.total_wickets}` : '—'}
             </span>
             <span className="mt-1 block whitespace-nowrap text-[10px] text-muted-foreground">{awayInnings ? `${awayInnings.overs} overs` : 'Overs unavailable'}</span>
@@ -157,7 +158,7 @@ function MatchCard({ match }: { match: CricketMatch }) {
 
       <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-end">
         <span className="min-w-0 truncate text-[13px] text-muted-foreground">{result}</span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#1769aa] dark:text-[#8ec4f2]">
+        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary">
           {match.status === 'Completed' || match.status === 'Abandoned' ? 'Scorecard' : 'Details'}
           <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
         </span>
@@ -177,76 +178,71 @@ export function HomePage() {
   const matches = matchGroups[matchCategory];
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-7xl space-y-10 overflow-x-clip px-4 pb-10 pt-6 sm:space-y-14 sm:px-6 sm:pt-10">
-      <section aria-labelledby="home-heading" className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-end md:gap-10">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">THE T20 ARCHIVE · 2026</p>
-          <h1 id="home-heading" className="mt-3 max-w-2xl font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+    <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: { xs: 5, sm: 7 }, overflowX: 'clip' }}>
+      <Box component="section" aria-labelledby="home-heading" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.9fr) minmax(0, 1.1fr)' }, gap: { xs: 3, md: 5 }, alignItems: 'end' }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="overline" color="text.secondary">The T20 archive · 2026</Typography>
+          <Typography id="home-heading" component="h1" variant="h2" sx={{ mt: 1.5, maxWidth: 640, fontSize: { xs: '2rem', sm: '2.75rem' }, lineHeight: 1.12 }}>
             The world of T20, documented
-          </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Explore players, teams, competitions, matches and statistics from across the T20 cricket universe.
-          </p>
-        </div>
-        <div className="min-w-0">
-          <div className="max-w-2xl">
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 1.5, maxWidth: 520, lineHeight: 1.65 }}>
+            Explore players, teams, competitions, matches and statistics from across the T20 cricket universe
+          </Typography>
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ maxWidth: 680 }}>
             <GlobalSearch />
-          </div>
-          <nav aria-label="Archive sections" className="mt-4 flex gap-5 overflow-x-auto sm:gap-6">
+          </Box>
+          <Box component="nav" aria-label="Archive sections" sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: { xs: 'wrap', sm: 'nowrap' }, overflowX: { xs: 'visible', sm: 'auto' }, borderBottom: 1, borderColor: 'divider' }}>
             {QUICK_LINKS.map(({ label, to }) => (
-              <NavLink
+              <Button
                 key={to}
+                component={NavLink}
                 to={to}
                 end={to === '/'}
-                className={({ isActive }) =>
-                  `shrink-0 border-b-2 pb-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa] ${
-                    isActive
-                      ? 'border-[#1769aa] font-medium text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground'
-                  }`
-                }
+                color="inherit"
+                sx={{
+                  flexShrink: 0,
+                  px: 1,
+                  py: 1.25,
+                  borderRadius: 0,
+                  borderBottom: 2,
+                  borderColor: 'transparent',
+                  color: 'text.secondary',
+                  '&.active': { borderColor: 'primary.main', color: 'text.primary' },
+                }}
               >
                 {label}
-              </NavLink>
+              </Button>
             ))}
-          </nav>
-        </div>
-      </section>
+          </Box>
+        </Box>
+      </Box>
 
       {!isSupabaseConfigured && <SetupBanner />}
 
       {isSupabaseConfigured && (
         <section aria-labelledby="match-centre-heading">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Match centre</p>
-              <h2 id="match-centre-heading" className="mt-1 font-display text-2xl font-semibold tracking-tight text-foreground">Matches</h2>
-            </div>
-            <Link to="/results" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-[#1769aa] transition-colors hover:text-[#125889] dark:text-[#8ec4f2]">
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2 }}>
+            <Box>
+              <Typography variant="overline" color="text.secondary">Match centre</Typography>
+              <Typography id="match-centre-heading" component="h2" variant="h5" sx={{ mt: 0.5 }}>Matches</Typography>
+            </Box>
+            <Link to="/results" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary transition-colors hover:opacity-80">
               All results <ArrowRight aria-hidden="true" className="h-4 w-4" />
             </Link>
-          </div>
+          </Box>
 
-          <div role="tablist" aria-label="Match status" className="mt-4 flex gap-5 border-b border-border">
+          <Tabs
+            value={matchCategory}
+            onChange={(_, value: 'Live' | 'Recent' | 'Upcoming') => setMatchCategory(value)}
+            aria-label="Match status"
+            sx={{ mt: 2, minHeight: 44, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 44, px: 1.5 } }}
+          >
             {(['Live', 'Recent', 'Upcoming'] as const).map((category) => (
-              <button
-                key={category}
-                id={`match-tab-${category.toLowerCase()}`}
-                type="button"
-                role="tab"
-                aria-selected={matchCategory === category}
-                aria-controls="match-list-panel"
-                onClick={() => setMatchCategory(category)}
-                className={`-mb-px border-b-2 px-1 pb-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa] ${
-                  matchCategory === category
-                    ? 'border-[#1769aa] font-medium text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {category}
-              </button>
+              <Tab key={category} label={category} value={category} id={`match-tab-${category.toLowerCase()}`} aria-controls="match-list-panel" />
             ))}
-          </div>
+          </Tabs>
 
           <div id="match-list-panel" role="tabpanel" aria-labelledby={`match-tab-${matchCategory.toLowerCase()}`} className="mt-4">
             {matchesFailed ? (
@@ -274,6 +270,6 @@ export function HomePage() {
           <ArchiveRecordsSection />
         </>
       )}
-    </main>
+    </Container>
   );
 }

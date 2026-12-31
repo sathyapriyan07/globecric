@@ -270,7 +270,7 @@ interface YearSummary {
 
 function ResultsLoadingState({ year }: { year?: string }) {
   return (
-    <main className="min-h-screen bg-[#F5F6F3] text-[#1B2822] dark:bg-[#111312] dark:text-[#F0F2EF]">
+    <main className="min-h-screen bg-background text-foreground">
       <div
         role="status"
         aria-label={year ? `Loading ${year} results` : 'Loading results archive'}
@@ -1054,7 +1054,7 @@ export function ResultsPage() {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-[#F5F6F3] text-[#1B2822] dark:bg-[#111312] dark:text-[#F0F2EF]">
+      <main className="min-h-screen bg-background text-foreground">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
           <section
             role="alert"
@@ -1127,7 +1127,7 @@ export function ResultsPage() {
   const activeLeagueLogoUrl = leagueLogosByKey.get(activeLeague.info.key);
 
   return (
-    <main className="min-h-screen w-full bg-[#F5F5F3] pb-8 dark:bg-[#111312]">
+    <main className="min-h-screen w-full bg-background pb-8">
       <section className="relative isolate overflow-hidden bg-transparent text-[#1D1D1F] dark:text-[#F5F5F7]">
         <div className="relative mx-auto flex min-h-[152px] max-w-7xl items-end px-4 pt-12 sm:min-h-[176px] sm:px-8 sm:pt-12">
           <Link

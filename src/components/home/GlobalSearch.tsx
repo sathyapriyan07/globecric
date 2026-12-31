@@ -188,7 +188,7 @@ export function GlobalSearch({ standalone = false }: { standalone?: boolean }) {
             Search the archive
           </label>
         )}
-        <div className="flex h-12 items-center gap-3 rounded-full border border-border bg-card px-4 transition-colors focus-within:border-[#1769aa] focus-within:ring-2 focus-within:ring-[#1769aa]/15">
+        <div className="flex h-12 items-center gap-3 rounded-full border border-border bg-card px-4 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
           <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             ref={inputRef}
@@ -223,7 +223,7 @@ export function GlobalSearch({ standalone = false }: { standalone?: boolean }) {
                 inputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa]"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -250,7 +250,7 @@ export function GlobalSearch({ standalone = false }: { standalone?: boolean }) {
                 onClick={() => setCategory(item.key)}
                 className={`shrink-0 border-b-2 pb-2 text-xs transition-colors ${
                   category === item.key
-                    ? 'border-[#1769aa] font-medium text-foreground'
+                    ? 'border-primary font-medium text-foreground'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -265,7 +265,7 @@ export function GlobalSearch({ standalone = false }: { standalone?: boolean }) {
                 <>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-medium text-muted-foreground">Recent searches</span>
-                    <button type="button" onClick={clearHistory} className="text-xs text-[#1769aa] hover:underline">Clear</button>
+                    <button type="button" onClick={clearHistory} className="text-xs text-primary hover:underline">Clear</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {recentSearches.map((item) => (
@@ -319,7 +319,7 @@ export function GlobalSearch({ standalone = false }: { standalone?: boolean }) {
                       <span className="shrink-0 text-[11px] text-muted-foreground">{categoryLabel(result.kind)}</span>
                     </span>
                     {result.detail && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{result.detail}</span>}
-                    {result.stats && <span className="mt-0.5 block truncate text-xs text-[#1769aa]">{result.stats}</span>}
+                    {result.stats && <span className="mt-0.5 block truncate text-xs text-primary">{result.stats}</span>}
                   </span>
                   <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </Link>

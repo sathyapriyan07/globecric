@@ -35,10 +35,10 @@
 .mobile-action-dock,
 .mobile-action-toggle,
 .mobile-action-panel {
-  color: #f1f3f1;
-  border: 1px solid rgba(255, 255, 255, .12);
-  background: #202421;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .2);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
 }
 
 .mobile-action-dock {
@@ -52,7 +52,7 @@
   padding: 4px;
   border-radius: 14px;
   pointer-events: auto;
-  transition: opacity 300ms ease, filter 300ms ease, transform 300ms cubic-bezier(.2,.8,.2,1);
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .mobile-action-tab {
@@ -64,15 +64,15 @@
   place-items: center;
   border: 0;
   border-radius: 11px;
-  color: #85868c;
+  color: var(--text-muted);
   background: transparent;
   cursor: pointer;
   transition: color 180ms ease, transform 130ms ease;
 }
 
-.mobile-action-tab svg { width: 19px; height: 19px; stroke-width: 1.7; }
-.mobile-action-tab.is-current { color: #f5f5f6; }
-.mobile-action-tab:active { transform: scale(.9); }
+.mobile-action-tab svg { width: 18px; height: 18px; stroke-width: 1.65; }
+.mobile-action-tab.is-current { color: var(--primary); }
+.mobile-action-tab:active { transform: scale(.98); }
 
 .mobile-action-active {
   position: absolute;
@@ -82,9 +82,9 @@
   left: 4px;
   width: calc((100% - 8px) / 5);
   border-radius: 10px;
-  background: rgba(23, 105, 170, .3);
+  background: var(--accent);
   transform: translateX(calc(var(--active-index, 0) * 100%));
-  transition: transform 220ms ease;
+  transition: transform 180ms ease;
 }
 
 .mobile-action-toggle {
@@ -99,14 +99,14 @@
   border-radius: 14px;
   cursor: pointer;
   pointer-events: auto;
-  transition: background-color 140ms ease;
+  transition: background-color 150ms ease;
 }
 
-.mobile-action-toggle:active { background-color: #303832; }
+.mobile-action-toggle:active { background-color: var(--surface-raised); }
 .mobile-action-plus-icon {
   width: 21px;
   height: 21px;
-  color: #f1f1f2;
+  color: var(--foreground);
   transition: transform 180ms ease;
 }
 .is-open .mobile-action-plus-icon { transform: rotate(135deg); }
@@ -122,24 +122,21 @@
   overflow: hidden;
   border-radius: 23px;
   opacity: 0;
-  filter: blur(15px);
-  transform: translateY(24px) scale(.72, .22);
+  transform: translateY(8px) scale(.98);
   transform-origin: bottom center;
   pointer-events: none;
-  transition: opacity 340ms ease, filter 420ms ease, transform 560ms cubic-bezier(.2, 1.12, .32, 1);
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .is-open .mobile-action-panel {
   opacity: 1;
-  filter: blur(0);
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }
 
 .is-open .mobile-action-dock {
   opacity: 0;
-  filter: blur(12px);
-  transform: translateY(9px) scaleX(.58);
+  transform: translateY(4px);
   pointer-events: none;
 }
 
@@ -179,16 +176,16 @@
   place-items: center;
   border: 0;
   border-radius: 14px;
-  color: #93949a;
+  color: var(--text-muted);
   background: transparent;
   cursor: pointer;
   opacity: 0;
-  transform: translateY(8px) scale(.82);
+  transform: translateY(6px) scale(.98);
   transition: color 160ms ease, background 160ms ease, transform 170ms ease, opacity 220ms ease;
   transition-delay: 0ms;
 }
 
-.mobile-action-item svg { width: 19px; height: 19px; stroke-width: 1.65; }
+.mobile-action-item svg { width: 18px; height: 18px; stroke-width: 1.65; }
 .is-open .mobile-action-item {
   opacity: 1;
   transform: translateY(0) scale(1);
@@ -196,10 +193,10 @@
 }
 .mobile-action-item:hover,
 .mobile-action-item.is-selected {
-  color: #f5f5f6;
-  background: rgba(255, 255, 255, .075);
+  color: var(--foreground);
+  background: var(--accent);
 }
-.mobile-action-item:active { transform: scale(.88); }
+.mobile-action-item:active { transform: scale(.98); }
 .mobile-action-dot {
   position: absolute;
   bottom: 5px;
@@ -207,12 +204,12 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--primary);
   transform: translateX(-50%);
 }
 
 .mobile-action-root button:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, .9);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 

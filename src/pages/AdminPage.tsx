@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Alert, Box, Button, CircularProgress, Container, Paper, Tab, Tabs, Typography } from '@mui/material';
 import {
   Award,
   BarChart3,
@@ -66,103 +67,86 @@ export function AdminPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 4 } }}>
         <SetupBanner />
-      </main>
+      </Container>
     );
   }
 
   if (loading || (user && checkingRole && !isAdmin)) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-        <div className="apple-card bg-white h-56" />
-      </main>
+      <Container maxWidth="lg" sx={{ py: { xs: 4, sm: 6 } }}>
+        <Box role="status" aria-label="Checking admin access" sx={{ display: 'grid', placeItems: 'center', minHeight: 224 }}>
+          <CircularProgress size={28} />
+        </Box>
+      </Container>
     );
   }
 
   if (!user) {
     return (
-      <main className="max-w-xl mx-auto px-4 sm:px-6 py-12">
-        <div className="apple-card rounded-3xl bg-white p-8 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EEF5FF] text-[#1D1D1F] flex items-center justify-center shrink-0">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h1 className="font-display text-2xl text-[#1D1D1F]">Admin Sign In Required</h1>
-          </div>
-          <p className="text-sm text-[#6E6E73]">
+      <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 7 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Lock size={20} aria-hidden="true" />
+            <Typography component="h1" variant="h5">Admin sign in required</Typography>
+          </Box>
+          <Typography color="text.secondary">
             Sign in with an account that has{' '}
-            <code className="bg-[#F5F5F7] text-[#1D1D1F] px-1.5 py-0.5 rounded text-xs font-semibold">
+            <Box component="code" sx={{ px: 0.75, py: 0.25, borderRadius: 1, bgcolor: 'action.hover', color: 'text.primary', fontWeight: 600 }}>
               profiles.role = &apos;admin&apos;
-            </code>
-            .
-          </p>
-          <Link
-            to="/auth?redirect=/admin"
-            className="inline-block apple-btn-primary px-6 py-3 text-xs"
-          >
-            Go to Sign In
-          </Link>
-        </div>
-      </main>
+            </Box>
+          </Typography>
+          <Button component={Link} to="/auth?redirect=/admin" variant="contained" sx={{ alignSelf: 'flex-start' }}>
+            Go to sign in
+          </Button>
+        </Paper>
+      </Container>
     );
   }
 
   if (!isAdmin) {
     return (
-      <main className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
-        <div className="apple-card rounded-3xl bg-white p-8 space-y-4">
-          <h1 className="font-display text-2xl sm:text-3xl text-[#1D1D1F]">
-            403 — Admin Access Required
-          </h1>
-          <p className="text-sm text-[#6E6E73]">
+      <Container component="main" maxWidth="md" sx={{ py: { xs: 4, sm: 7 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Typography component="h1" variant="h5">403 — Admin access required</Typography>
+          <Typography color="text.secondary">
             Your account (<span className="font-semibold text-[#1D1D1F]">{user.email}</span>) currently returned role{' '}
-            <code className="bg-[#F5F5F7] text-[#1D1D1F] px-1.5 py-0.5 rounded text-xs font-semibold">
+            <Box component="code" sx={{ px: 0.75, py: 0.25, borderRadius: 1, bgcolor: 'action.hover', color: 'text.primary', fontWeight: 600 }}>
               {profile?.role ?? 'none (profile row unreadable or missing)'}
-            </code>
-            .
-          </p>
+            </Box>
+          </Typography>
           {profileError && (
-            <div className="rounded-xl bg-[#FEECEE] border border-[#FF3B30]/20 p-3 text-xs font-medium text-[#1D1D1F]">
-              Supabase Error: {profileError}
-            </div>
+            <Alert severity="error">Supabase error: {profileError}</Alert>
           )}
-          <div className="apple-surface p-3.5 text-xs text-[#6E6E73] space-y-1">
-            <div>Auth User ID: {user.id}</div>
-            <div>Profile ID Matched: {profile?.id ?? 'null'}</div>
-          </div>
-          <p className="text-xs text-[#6E6E73]">
-            Ensure your <code className="bg-[#F5F5F7] px-1 rounded">public.profiles</code> row has{' '}
-            <code className="bg-[#F5F5F7] px-1 rounded">id = {user.id}</code> and{' '}
-            <code className="bg-[#F5F5F7] px-1 rounded">role = &apos;admin&apos;</code>, and that RLS allows reading your own row:
-          </p>
-          <pre className="apple-surface p-4 text-xs overflow-x-auto text-[#1D1D1F]">
+          <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1.5, color: 'text.secondary' }}>
+            <Typography variant="body2">Auth user ID: {user.id}</Typography>
+            <Typography variant="body2">Profile ID matched: {profile?.id ?? 'null'}</Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary">
+            Ensure your <code>public.profiles</code> row has the matching user ID and <code>role = &apos;admin&apos;</code>, and that RLS allows reading your own row
+          </Typography>
+          <Box component="pre" sx={{ p: 2, m: 0, border: 1, borderColor: 'divider', borderRadius: 1.5, overflowX: 'auto', bgcolor: 'action.hover', fontSize: 12 }}>
 {`update public.profiles
 set role = 'admin'
 where id = '${user.id}';`}
-          </pre>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
+          </Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            <Button
+              variant="contained"
+              startIcon={<RefreshCw size={16} />}
               onClick={async () => {
                 setCheckingRole(true);
                 await refreshProfile();
                 setCheckingRole(false);
               }}
-              className="apple-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-2"
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>Re-check Admin Status</span>
-            </button>
-            <Link
-              to="/"
-              className="inline-block apple-btn-secondary px-5 py-2.5 text-xs"
-            >
-              Back to Home
-            </Link>
-          </div>
-        </div>
-      </main>
+              Re-check admin status
+            </Button>
+            <Button component={Link} to="/" variant="outlined">Back to home</Button>
+          </Box>
+        </Paper>
+      </Container>
     );
   }
 
@@ -180,56 +164,30 @@ where id = '${user.id}';`}
   ];
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Sidebar */}
-        <aside className="lg:col-span-3 apple-card bg-white p-3 space-y-1.5">
-          <div className="border-b border-black/[0.06] pb-2 mb-1 px-1">
-            <div className="text-[11px] font-semibold text-[#1D1D1F]">
-              Admin Console
-            </div>
-            <h1 className="font-display text-xl text-[#1D1D1F] mt-0.5">League Control</h1>
-          </div>
+    <Container component="main" maxWidth="xl" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box component="header">
+        <Typography variant="overline" color="text.secondary">Admin console</Typography>
+        <Typography component="h1" variant="h4">League control</Typography>
+      </Box>
+      <Paper variant="outlined" sx={{ px: { xs: 0.5, sm: 1 }, overflow: 'hidden' }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, value: AdminTab) => setActiveTab(value)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+          aria-label="Admin sections"
+        >
+          <Tab value="cricbuzz-importer" label="Cricbuzz import" icon={<CloudDownload size={16} />} iconPosition="start" />
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return <Tab key={item.id} value={item.id} label={item.label} icon={<Icon size={16} />} iconPosition="start" />;
+          })}
+        </Tabs>
+      </Paper>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('cricbuzz-importer')}
-            aria-current={activeTab === 'cricbuzz-importer' ? 'page' : undefined}
-            className={`w-full min-h-10 rounded-lg border px-3 py-2 text-xs font-semibold flex items-center gap-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315b45] ${
-              activeTab === 'cricbuzz-importer'
-                ? 'bg-[#EAF2FF] dark:bg-[#142A48] border-[#007AFF]/20 text-[#005DBA] dark:text-[#B9D7FF]'
-                : 'border-[#cfd8d0] bg-[#f5f8f5] text-[#284c3b] hover:bg-[#edf3ee] dark:border-white/15 dark:bg-[#1a1c1b] dark:text-[#c5d8ca] dark:hover:bg-[#222523]'
-            }`}
-          >
-            <CloudDownload className="w-4 h-4 shrink-0" />
-            <span>Cricbuzz Import</span>
-          </button>
-
-          <nav className="grid grid-cols-2 min-[480px]:grid-cols-3 lg:grid-cols-1 gap-1" aria-label="Admin sections">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`min-h-8 px-2 py-1.5 rounded-lg border text-[11px] font-medium flex items-center gap-2 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#EAF2FF] dark:bg-[#142A48] border-[#007AFF]/20 text-[#005DBA] dark:text-[#B9D7FF]'
-                      : 'border-transparent text-[#6E6E73] hover:bg-[#EFEFEE] dark:hover:bg-[#222523] hover:text-[#1D1D1F] dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
+      <Box component="section" aria-label="Admin workspace" sx={{ minWidth: 0 }}>
         {/* Main Content */}
-        <section className="lg:col-span-9 min-w-0">
           {activeTab === 'dashboard' && <AdminDashboard />}
           {activeTab === 'leagues' && <LeaguesManager />}
           {activeTab === 'teams' && <TeamsManager />}
@@ -250,8 +208,7 @@ where id = '${user.id}';`}
           {activeTab === 'exporter' && <DataExporter />}
           {activeTab === 'players' && <PlayersManager />}
           {activeTab === 'flags' && <NationalitiesManager />}
-        </section>
-      </div>
-    </main>
+      </Box>
+    </Container>
   );
 }

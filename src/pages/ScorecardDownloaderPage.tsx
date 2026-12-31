@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { Box, Container, Paper, Tab, Tabs, Typography } from '@mui/material';
 import {
   Clock,
   Download,
@@ -427,52 +428,29 @@ export function ScorecardDownloaderPage() {
   ];
 
   return (
-    <div className="scorecard-downloader min-h-[calc(100vh-3.5rem)] bg-background text-foreground">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Sidebar Navigation */}
-          <aside className="lg:col-span-3 xl:col-span-2 lg:sticky lg:top-20 border border-white/[0.08] rounded-xl bg-[#131413] p-3 space-y-1">
-            <div className="px-2.5 py-2 border-b border-white/[0.06] mb-1.5">
-              <div className="text-xs font-semibold text-zinc-100 whitespace-nowrap">
-                Scorecard Downloader
-              </div>
-              <div className="text-[11px] text-zinc-500 whitespace-nowrap">
-                Bulk XLSX &amp; CSV
-              </div>
-            </div>
-
-            <nav className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1" aria-label="Downloader sections">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSection(item.id)}
-                    className={`w-full px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'bg-[#007AFF]/15 text-[#B9D7FF] border border-[#007AFF]/30'
-                        : 'border border-transparent text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </span>
-                    {item.count !== undefined && (
-                      <span className="text-[11px] text-zinc-500">
-                        {item.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
-
-          {/* Main Workspace */}
-          <main className="lg:col-span-9 xl:col-span-10 min-w-0">
+    <Container component="main" maxWidth="xl" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box component="header">
+        <Typography variant="overline" color="text.secondary">Scorecard tools</Typography>
+        <Typography component="h1" variant="h4">Scorecard downloader</Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.75 }}>Process scorecards and export match data</Typography>
+      </Box>
+      <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+        <Tabs
+          value={section}
+          onChange={(_, value: SectionId) => setSection(value)}
+          variant="scrollable"
+          scrollButtons="auto"
+          allowScrollButtonsMobile
+          aria-label="Downloader sections"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const label = item.count === undefined ? item.label : `${item.label} (${item.count})`;
+            return <Tab key={item.id} value={item.id} label={label} icon={<Icon size={16} />} iconPosition="start" />;
+          })}
+        </Tabs>
+      </Paper>
+      <Box component="section" aria-label={`${section} workspace`} sx={{ minWidth: 0 }}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={section}
@@ -569,9 +547,7 @@ export function ScorecardDownloaderPage() {
                 )}
               </motion.div>
             </AnimatePresence>
-          </main>
-        </div>
-      </div>
-    </div>
+      </Box>
+    </Container>
   );
 }

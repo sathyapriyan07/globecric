@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Inter Variable", sans-serif;
+  --font-display: "Manrope Variable", sans-serif;
   --font-sans: "Inter Variable", sans-serif;
   --font-mono: "Inter Variable", sans-serif;
   --font-weight-normal: 400;
@@ -15,7 +15,7 @@
 
 @layer base {
   html {
-    font-size: 17px;
+    font-size: 16px;
     @apply font-sans;
   }
 
@@ -25,6 +25,7 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     font-weight: 400;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -62,12 +63,12 @@
   }
 
   ::selection {
-    background-color: rgba(0, 122, 255, 0.18);
+    background-color: rgba(7, 59, 45, 0.18);
     color: var(--foreground);
   }
 
   html.dark ::selection {
-    background-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(117, 169, 140, 0.32);
     color: var(--foreground);
   }
   * {
@@ -75,7 +76,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #007aff;
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
 
@@ -143,8 +144,8 @@
   }
 
   .apple-btn-primary {
-    background-color: #007aff;
-    color: #ffffff;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
     border-radius: 0.625rem;
     font-family: var(--font-sans);
     font-weight: 500;
@@ -155,7 +156,7 @@
   }
 
   .apple-btn-primary:hover:not(:disabled) {
-    background-color: #0066d6;
+    filter: brightness(0.92);
   }
 
   .apple-btn-primary:active:not(:disabled) {
@@ -167,7 +168,7 @@
   .apple-btn-secondary:focus-visible,
   .apple-btn-white:focus-visible,
   .apple-btn-danger:focus-visible {
-    outline: 2px solid #007aff;
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
 
@@ -177,8 +178,8 @@
   }
 
   .apple-btn-dark {
-    background-color: #007aff;
-    color: #ffffff;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
     border-radius: 0.625rem;
     font-family: var(--font-sans);
     font-weight: 500;
@@ -189,7 +190,7 @@
   }
 
   .apple-btn-dark:hover:not(:disabled) {
-    background-color: #0066d6;
+    filter: brightness(0.92);
   }
 
   html.dark .apple-btn-dark {
@@ -199,17 +200,17 @@
   }
 
   html.dark .apple-btn-dark:hover:not(:disabled) {
-    background-color: #0066d6;
+    filter: brightness(0.92);
   }
 
   html.dark .apple-btn-primary {
     background-color: var(--primary);
-    color: #ffffff;
+    color: var(--primary-foreground);
     border: 1px solid transparent;
   }
 
   html.dark .apple-btn-primary:hover:not(:disabled) {
-    background-color: #0066d6;
+    filter: brightness(0.92);
   }
 
   .apple-btn-dark:active:not(:disabled) {
@@ -364,7 +365,7 @@
 
   .apple-segment-active {
     background-color: var(--primary);
-    color: #ffffff;
+    color: var(--primary-foreground);
     border-radius: 0.5rem;
     box-shadow: none;
   }
@@ -690,14 +691,14 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
 }
 
 :root {
-  --portal-canvas: #f4f5f6;
+  --portal-canvas: #f5f6f3;
   --portal-surface: #ffffff;
-  --portal-surface-raised: #f8f9fa;
-  --portal-text: #15181c;
-  --portal-text-secondary: #5e6670;
-  --portal-text-muted: #858d97;
-  --portal-divider: rgba(21, 24, 28, 0.1);
-  --portal-accent: #0a84ff;
+  --portal-surface-raised: #f8f9f7;
+  --portal-text: #1b2822;
+  --portal-text-secondary: #78827b;
+  --portal-text-muted: #78827b;
+  --portal-divider: #e1e5e1;
+  --portal-accent: #073b2d;
   --portal-nav: rgba(255, 255, 255, 0.96);
   --portal-font-body: "Inter Variable", sans-serif;
   --portal-type-2xs: 0.625rem;
@@ -723,12 +724,12 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --popover-foreground: var(--portal-text);
   --primary: var(--portal-accent);
   --primary-foreground: #ffffff;
-  --secondary: #e9e7e0;
-  --secondary-foreground: #12161c;
-  --muted: #e9e7e0;
-  --muted-foreground: #525b68;
-  --accent: #eef5ff;
-  --accent-foreground: #0f172a;
+  --secondary: #e8ece8;
+  --secondary-foreground: #1b2822;
+  --muted: #e8ece8;
+  --muted-foreground: #78827b;
+  --accent: #e9f0eb;
+  --accent-foreground: #1b2822;
   --destructive: #dc2626;
   --border: var(--portal-divider);
   --input: var(--portal-divider);
@@ -741,24 +742,24 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --radius: var(--portal-radius);
   --sidebar: #ffffff;
   --sidebar-foreground: #12161c;
-  --sidebar-primary: #007aff;
+  --sidebar-primary: #073b2d;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9e7e0;
-  --sidebar-accent-foreground: #12161c;
-  --sidebar-border: rgba(18, 23, 32, 0.1);
-  --sidebar-ring: #007aff;
+  --sidebar-accent: #e8ece8;
+  --sidebar-accent-foreground: #1b2822;
+  --sidebar-border: #e1e5e1;
+  --sidebar-ring: #073b2d;
 }
 
 .dark {
-  --portal-canvas: #08090b;
-  --portal-surface: #101113;
-  --portal-surface-raised: #17191c;
-  --portal-text: #f3f4f6;
-  --portal-text-secondary: #a1a6ad;
-  --portal-text-muted: #777e87;
-  --portal-divider: rgba(226, 232, 240, 0.1);
-  --portal-accent: #0a84ff;
-  --portal-nav: rgba(8, 9, 11, 0.96);
+  --portal-canvas: #101412;
+  --portal-surface: #171c19;
+  --portal-surface-raised: #202722;
+  --portal-text: #f0f2ef;
+  --portal-text-secondary: #a9b2ab;
+  --portal-text-muted: #a9b2ab;
+  --portal-divider: rgba(225, 233, 226, 0.12);
+  --portal-accent: #75a98c;
+  --portal-nav: rgba(16, 20, 18, 0.96);
   --portal-shadow: none;
   --team-hero-gradient-top-opacity: 0.48;
   --team-hero-gradient-mid-opacity: 0.24;
@@ -772,13 +773,13 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --popover: var(--portal-surface);
   --popover-foreground: var(--portal-text);
   --primary: var(--portal-accent);
-  --primary-foreground: #ffffff;
+  --primary-foreground: #102018;
   --secondary: #000000;
-  --secondary-foreground: #f4f6f8;
-  --muted: #000000;
-  --muted-foreground: #94a0b2;
-  --accent: #142a48;
-  --accent-foreground: #f4f6f8;
+  --secondary-foreground: #f0f2ef;
+  --muted: #202722;
+  --muted-foreground: #a9b2ab;
+  --accent: #24352b;
+  --accent-foreground: #f0f2ef;
   --destructive: #e5484d;
   --border: var(--portal-divider);
   --input: var(--portal-divider);
@@ -791,9 +792,9 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --sidebar: var(--portal-surface);
   --sidebar-foreground: var(--portal-text);
   --sidebar-primary: var(--portal-accent);
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #000000;
-  --sidebar-accent-foreground: #f4f6f8;
+  --sidebar-primary-foreground: #102018;
+  --sidebar-accent: #202722;
+  --sidebar-accent-foreground: #f0f2ef;
   --sidebar-border: var(--portal-divider);
   --sidebar-ring: var(--portal-accent);
   --surface-hover: #202226;

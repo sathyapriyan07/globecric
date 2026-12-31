@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, Box, Button, Container, Divider, Paper, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { SetupBanner } from '../components/SetupBanner';
 import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -26,9 +27,9 @@ export function AuthPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+      <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 4 } }}>
         <SetupBanner />
-      </main>
+      </Container>
     );
   }
 
@@ -79,121 +80,85 @@ export function AuthPage() {
   };
 
   return (
-    <main className="max-w-md mx-auto px-4 sm:px-6 py-12">
-      <div className="apple-card rounded-3xl bg-white p-6 sm:p-8 space-y-6">
-        <div className="border-b border-black/[0.06] pb-4">
-          <h1 className="font-display text-2xl sm:text-3xl tracking-tight text-[#1D1D1F]">
+    <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 7 } }}>
+      <Paper variant="outlined" sx={{ maxWidth: 480, mx: 'auto', p: { xs: 3, sm: 4 }, borderRadius: 3 }}>
+        <Box sx={{ pb: 2, borderBottom: 1, borderColor: 'divider' }}>
+          <Typography component="h1" variant="h4">
             {mode === 'signin' ? 'Sign In' : 'Create Account'}
-          </h1>
-          <p className="text-xs text-[#6E6E73] mt-1">
-            Save, edit, and share your T20 fantasy squads.
-          </p>
-        </div>
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            Save, edit, and share your T20 fantasy squads
+          </Typography>
+        </Box>
 
-        <div className="apple-segmented grid grid-cols-2 gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signin');
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          size="small"
+          value={mode}
+          aria-label="Account action"
+          sx={{ mt: 2.5 }}
+          onChange={(_, value: 'signin' | 'signup' | null) => {
+            if (value) {
+              setMode(value);
               setErrorMsg(null);
               setInfoMsg(null);
-            }}
-            className={`py-2 text-xs font-semibold transition-colors ${
-              mode === 'signin'
-                ? 'apple-segment-active'
-                : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('signup');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 text-xs font-semibold transition-colors ${
-              mode === 'signup'
-                ? 'apple-segment-active'
-                : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-            }`}
-          >
-            Sign Up
-          </button>
-        </div>
+            }
+          }}
+        >
+          <ToggleButton value="signin">Sign in</ToggleButton>
+          <ToggleButton value="signup">Sign up</ToggleButton>
+        </ToggleButtonGroup>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="auth-email" className="block text-xs font-medium text-[#6E6E73] mb-1.5">
-              Email Address
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="apple-input w-full px-3.5 py-2.5 text-sm"
-              required
-            />
-          </div>
+        <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2.5 }}>
+          <TextField
+            id="auth-email"
+            label="Email address"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@example.com"
+            required
+            fullWidth
+            autoComplete="email"
+          />
 
-          <div>
-            <label htmlFor="auth-password" className="block text-xs font-medium text-[#6E6E73] mb-1.5">
-              Password
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              className="apple-input w-full px-3.5 py-2.5 text-sm"
-              required
-            />
-          </div>
+          <TextField
+            id="auth-password"
+            label="Password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Minimum 6 characters"
+            required
+            fullWidth
+            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          />
 
-          {errorMsg && (
-            <div className="rounded-xl bg-[#FEECEE] border border-[#FF3B30]/20 p-3 text-xs font-medium text-[#1D1D1F]">
-              {errorMsg}
-            </div>
-          )}
+          {errorMsg && <Alert severity="error">{errorMsg}</Alert>}
+          {infoMsg && <Alert severity="success">{infoMsg}</Alert>}
 
-          {infoMsg && (
-            <div className="rounded-xl bg-[#E8F8EE] border border-[#28A745]/20 p-3 text-xs font-medium text-[#1D1D1F]">
-              {infoMsg}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="apple-btn-primary w-full py-3 text-sm"
-          >
+          <Button type="submit" variant="contained" fullWidth disabled={submitting}>
             {submitting
               ? 'Processing'
               : mode === 'signin'
-              ? 'Sign In with Email'
-              : 'Create Account'}
-          </button>
-        </form>
+                ? 'Sign in with email'
+                : 'Create account'}
+          </Button>
+        </Box>
 
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-black/[0.08]" />
-          <span className="text-[11px] font-medium text-[#86868B]">or</span>
-          <div className="h-px flex-1 bg-black/[0.08]" />
-        </div>
+        <Divider sx={{ my: 2.5 }}>or</Divider>
 
-        <button
+        <Button
           type="button"
-          onClick={handleGoogle}
+          variant="outlined"
+          fullWidth
+          onClick={() => void handleGoogle()}
           disabled={submitting}
-          className="apple-btn-white w-full py-3 text-xs"
         >
           Continue with Google
-        </button>
-      </div>
-    </main>
+        </Button>
+      </Paper>
+    </Container>
   );
 }

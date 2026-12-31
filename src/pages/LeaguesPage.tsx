@@ -1,6 +1,19 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Search, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Container,
+  InputAdornment,
+  Skeleton,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { NationalityFlag } from '../components/NationalityFlag';
 import { SetupBanner } from '../components/SetupBanner';
 import { useLeagues } from '../hooks/useQueries';
@@ -31,109 +44,101 @@ export function LeaguesPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 4 } }}>
         <SetupBanner />
-      </main>
+      </Container>
     );
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-10">
-      <section className="apple-card rounded-2xl bg-white p-4 dark:bg-[#1C1C21] sm:rounded-3xl sm:p-7">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold text-[#007AFF] dark:text-[#64B5F6]">
-              COMPETITION DIRECTORY
-            </div>
-            <h1 className="font-display text-xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-3xl">
-              Leagues
-            </h1>
-            <p className="max-w-2xl text-xs text-[#6E6E73] dark:text-[#A1A1AA] sm:text-sm">
-              Browse competitions, teams, and player rosters.
-            </p>
-          </div>
-          <div className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
-            {isLoading ? 'Loading leagues…' : `${filteredLeagues.length} active leagues`}
-          </div>
-        </div>
-      </section>
+    <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: { xs: 2, sm: 3 } }}>
+      <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2 }}>
+        <Box>
+          <Typography variant="overline" color="text.secondary">Competition directory</Typography>
+          <Typography component="h1" variant="h4" sx={{ mt: 0.5 }}>Leagues</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            Browse competitions, teams, and player rosters
+          </Typography>
+        </Box>
+        <Typography variant="body2" color="text.secondary" aria-live="polite">
+          {isLoading ? 'Loading leagues…' : `${filteredLeagues.length} active leagues`}
+        </Typography>
+      </Box>
 
-      <label className="relative block">
-        <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#86868B]" />
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search leagues, countries, or seasons"
-          aria-label="Search leagues"
-          className="apple-input w-full py-2.5 pl-10 pr-3 text-xs sm:text-sm"
-        />
-      </label>
+      <TextField
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Search leagues, countries, or seasons"
+        aria-label="Search leagues"
+        size="small"
+        fullWidth
+        slotProps={{
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search size={18} aria-hidden="true" />
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
 
       {isError ? (
-        <section className="apple-card space-y-3 rounded-2xl bg-white p-6 dark:bg-[#1C1C21]">
-          <h2 className="font-display text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-            Could not load leagues
-          </h2>
-          <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
-            {error instanceof Error ? error.message : 'Unexpected database error'}
-          </p>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="apple-btn-primary px-4 py-2 text-xs"
-          >
-            Try again
-          </button>
-        </section>
+        <Alert
+          severity="error"
+          action={<Button color="inherit" size="small" onClick={() => void refetch()}>Try again</Button>}
+        >
+          <Typography component="div" sx={{ fontWeight: 600 }}>Could not load leagues</Typography>
+          {error instanceof Error ? error.message : 'Unexpected database error'}
+        </Alert>
       ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 2 }}>
           {Array.from({ length: 6 }, (_, index) => (
-            <div
-              key={index}
-              className="apple-card h-36 animate-pulse rounded-2xl bg-white dark:bg-[#1C1C21]"
-            />
+            <Skeleton key={index} variant="rounded" height={112} />
           ))}
-        </div>
+        </Box>
       ) : filteredLeagues.length === 0 ? (
-        <section className="apple-card space-y-2 rounded-2xl bg-white p-10 text-center dark:bg-[#1C1C21]">
-          <Trophy className="mx-auto h-8 w-8 text-[#86868B]" />
-          <h2 className="font-display text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+        <Box sx={{ textAlign: 'center', py: 6 }}>
+          <Trophy size={30} aria-hidden="true" />
+          <Typography component="h2" variant="h6" sx={{ mt: 1.5 }}>
             {leagues.length === 0 ? 'No active leagues yet' : 'No leagues match your search'}
-          </h2>
-          <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
             {leagues.length === 0
-              ? 'Active leagues will appear here when they are available.'
-              : 'Try a different league, country, or season.'}
-          </p>
-        </section>
+              ? 'Active leagues will appear here when they are available'
+              : 'Try a different league, country, or season'}
+          </Typography>
+        </Box>
       ) : (
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+        <Box component="section" aria-label="Leagues" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 2 }}>
           {filteredLeagues.map((league) => (
-            <Link
+            <Card
               key={league.id}
-              to={`/leagues/${encodeURIComponent(league.code)}`}
-              className="apple-card group rounded-2xl bg-white transition-transform hover:-translate-y-0.5 dark:bg-[#1C1C21]"
+              variant="outlined"
+              sx={{ transition: 'border-color 150ms ease', '&:hover': { borderColor: 'primary.main' } }}
             >
-              <div className="flex items-center gap-3 p-4 sm:p-5">
-                <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+              <CardActionArea component={Link} to={`/leagues/${encodeURIComponent(league.code)}`} sx={{ height: '100%' }}>
+                <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 112 }}>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                     <NationalityFlag nationality={league.country} size="xs" />
-                    <span className="truncate">{league.country}</span>
-                  </div>
-                  <h2 className="truncate font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-lg">
-                    {getDisplayCompetitionName(league.name)}
-                  </h2>
-                  <p className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">
-                    {getDisplayCompetitionName(league.format)}
-                  </p>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-[#6E6E73] transition-transform group-hover:translate-x-1 dark:text-[#A1A1AA]" />
-              </div>
-            </Link>
+                      <Typography variant="caption" color="text.secondary" noWrap>{league.country}</Typography>
+                    </Box>
+                    <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600 }} noWrap>
+                      {getDisplayCompetitionName(league.name)}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                      {getDisplayCompetitionName(league.format)}
+                    </Typography>
+                  </Box>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </CardContent>
+              </CardActionArea>
+            </Card>
           ))}
-        </section>
+        </Box>
       )}
-    </main>
+    </Container>
   );
 }

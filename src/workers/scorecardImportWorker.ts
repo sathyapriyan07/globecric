@@ -3,13 +3,13 @@ import {
   parseProviderScorecardPayload,
   type ParseContext,
 } from '../lib/scorecardParsers';
-import type { NormalizedScorecardPayload } from '../types/database';
+import type { MatchDataSource, NormalizedScorecardPayload } from '../types/database';
 
 export interface ScorecardImportWorkerRequest {
   files?: File[];
   rawText?: string;
   rawBlob?: Blob;
-  dataSource: string;
+  dataSource: MatchDataSource;
   context: ParseContext;
 }
 

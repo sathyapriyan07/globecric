@@ -21,7 +21,7 @@ function SectionHeading({ id, eyebrow, title, to, linkLabel }: {
         <h2 id={id} className="mt-1 font-display text-2xl font-semibold tracking-tight text-foreground">{title}</h2>
       </div>
       {to && linkLabel && (
-        <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-[#1769aa] hover:underline dark:text-[#8ec4f2]">
+        <Link to={to} className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline">
           {linkLabel} <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </Link>
       )}
@@ -80,7 +80,7 @@ export function FeaturedCompetitionsSection() {
               >
                 <Link
                   to={competition.to}
-                  className="flex h-full flex-col p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769aa]"
+                  className="flex h-full flex-col p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 >
                   <div className="flex items-center gap-3">
                     <div className="grid h-11 w-11 shrink-0 place-items-center">
@@ -129,7 +129,7 @@ export function FeaturedPlayersSection() {
             >
               <Link
                 to={`/players/${player.id}`}
-                className="flex h-full flex-col items-start gap-4 p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769aa]"
+                className="flex h-full flex-col items-start gap-4 p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
               >
                 <PlayerAvatar
                   name={player.name}
@@ -204,14 +204,14 @@ export function ArchiveRecordsSection() {
             <Link
               key={record.id}
               to={record.href}
-              className="flex items-center justify-between gap-4 border-t border-border py-4 text-inherit no-underline hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa]"
+              className="flex items-center justify-between gap-4 border-t border-border py-4 text-inherit no-underline hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <span className="min-w-0">
                 <span className="block text-xs text-muted-foreground">{record.label}</span>
                 <span className="mt-1 block truncate text-sm font-medium text-foreground">{record.holder}</span>
                 <span className="mt-0.5 block truncate text-xs text-muted-foreground">{record.detail}</span>
               </span>
-              <span className="shrink-0 font-display text-2xl font-semibold text-[#1769aa] dark:text-[#8ec4f2]">{record.value}</span>
+              <span className="shrink-0 font-display text-2xl font-semibold text-primary">{record.value}</span>
             </Link>
           ))}
         </div>

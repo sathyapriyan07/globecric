@@ -1,6 +1,5 @@
-import type { MouseEvent, ReactNode } from 'react';
-import { useTheme } from '../../context/ThemeContext';
-import PillNav from './PillNav.jsx';
+import type { ReactNode } from 'react';
+import { Tab, Tabs } from '@mui/material';
 
 export interface PillNavTabItem {
   key: string;
@@ -14,7 +13,6 @@ export function PillNavTabs({
   onSelectionChange,
   ariaLabel,
   className,
-  collapse = 'auto',
   size = 'sm',
   surface = 'glass',
 }: {
@@ -27,37 +25,47 @@ export function PillNavTabs({
   size?: 'sm' | 'md' | 'lg';
   surface?: 'glass' | 'solid' | 'none';
 }) {
-  const { isDark } = useTheme();
-  const navItems = items.map((item) => ({
-    label: item.label,
-    href: `#${encodeURIComponent(item.key)}`,
-    icon: item.icon,
-  }));
-
   return (
-    <PillNav
-      logo={undefined}
-      items={navItems}
-      activeHref={`#${encodeURIComponent(selectedKey)}`}
-      onItemClick={(item: { href: string }, _index: number, event: MouseEvent) => {
-        event.preventDefault();
-        const selected = items.find((candidate) => `#${encodeURIComponent(candidate.key)}` === item.href);
-        if (selected) onSelectionChange(selected.key);
-      }}
-      theme={isDark ? 'dark' : 'light'}
-      layout="joined"
-      size={size}
-      surface={surface}
-      intro={false}
-      collapse={collapse}
-      ariaLabel={ariaLabel}
+    <Tabs
+      value={selectedKey}
+      onChange={(_, key: string) => onSelectionChange(key)}
+      variant="scrollable"
+      scrollButtons="auto"
+      allowScrollButtonsMobile
+      aria-label={ariaLabel}
       className={className}
-      barColor={undefined}
-      highlightColor={undefined}
-      highlightTextColor={undefined}
-      textColor={undefined}
-      onMenuToggle={undefined}
-      style={undefined}
-    />
+      sx={{
+        minHeight: size === 'lg' ? 44 : size === 'md' ? 40 : 36,
+        bgcolor: surface === 'solid' ? 'background.paper' : 'transparent',
+        '& .MuiTabs-flexContainer': { gap: 0.5 },
+        '& .MuiTabs-indicator': { height: 2 },
+        '& .MuiTab-root': {
+          minWidth: 0,
+          minHeight: size === 'lg' ? 44 : size === 'md' ? 40 : 36,
+          px: size === 'lg' ? 2 : 1.5,
+          py: 1,
+          fontSize: size === 'lg' ? 14 : 13,
+        },
+      }}
+    >
+      {items.map((item) => (
+        <Tab
+          key={item.key}
+          value={item.key}
+          label={
+            item.icon ? (
+              <span className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="inline-flex">
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+              </span>
+            ) : (
+              item.label
+            )
+          }
+        />
+      ))}
+    </Tabs>
   );
 }

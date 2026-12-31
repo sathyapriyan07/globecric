@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, ArrowRight, RefreshCw, Search } from 'lucide-react';
+import { Alert, Box, Button, Container, InputAdornment, MenuItem, Skeleton, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { PlayerCard } from '../components/PlayerCard';
 import { PlayerStatsModal } from '../components/PlayerStatsModal';
 import { SetupBanner } from '../components/SetupBanner';
@@ -158,141 +159,100 @@ export function PlayersPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <Container maxWidth="lg" sx={{ py: { xs: 3, sm: 4 } }}>
         <SetupBanner />
-      </main>
+      </Container>
     );
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+    <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: 4 }}>
       {/* Page Header */}
-      <section className="flex flex-col justify-between gap-5 border-b border-border pb-6 sm:flex-row sm:items-end">
-        <div className="max-w-2xl">
-          <div className="text-sm font-medium text-primary">Player directory</div>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">T20 players</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Compare roles, teams, and career numbers, then open a profile for the full record.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-5">
-          <div className="text-sm text-muted-foreground" aria-live="polite">
-            <span className="font-semibold text-foreground">{filteredPlayers.length}</span>
+      <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2, pb: 2.5, borderBottom: 1, borderColor: 'divider' }}>
+        <Box sx={{ maxWidth: 640 }}>
+          <Typography variant="overline" color="text.secondary">Player directory</Typography>
+          <Typography component="h1" variant="h4" sx={{ mt: 0.5 }}>T20 players</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
+            Compare roles, teams, and career numbers, then open a profile for the full record
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Typography variant="body2" color="text.secondary" aria-live="polite">
+            <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>{filteredPlayers.length}</Box>
             <span> of </span>
-            <span className="text-foreground">{players.length}</span>
+            <Box component="span" sx={{ color: 'text.primary' }}>{players.length}</Box>
             <span> players</span>
-          </div>
-          <Link to="/results" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:opacity-75">
-            Results <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
+          </Typography>
+          <Button component={Link} to="/results" endIcon={<ArrowRight size={16} />} size="small">Results</Button>
+        </Box>
+      </Box>
 
       {/* Search, Filters & Sort */}
       <section aria-label="Filter players" className="space-y-4 border-b border-border pb-5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="block min-w-0 sm:col-span-2 xl:col-span-1">
-            <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Search players</span>
-            <span className="relative block">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Name, country, team, or style"
-                aria-label="Search players"
-                className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </span>
-          </label>
-
-          <label className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-medium text-muted-foreground">League</span>
-            <select
-              value={leagueFilter}
-              onChange={(e) => { setLeagueFilter(e.target.value); setTeamFilter('ALL'); }}
-              aria-label="Filter by league"
-              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-            >
-              <option value="ALL">All leagues</option>
-              <option value="NONE">Global (no league)</option>
-              {leagues.map((l) => <option key={l.id} value={l.id}>{l.code}</option>)}
-            </select>
-          </label>
-
-          <label className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Team</span>
-            <select
-              value={teamFilter}
-              onChange={(e) => setTeamFilter(e.target.value)}
-              aria-label="Filter by team"
-              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-            >
-              <option value="ALL">All teams</option>
-              <option value="UNASSIGNED">Free agents</option>
-              {teamsInLeague.map((t) => <option key={t.id} value={t.id}>{t.short_code} ? {t.name}</option>)}
-            </select>
-          </label>
-
-          <label className="block min-w-0">
-            <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Sort by</span>
-            <span className="relative block">
-              <ArrowDownUp aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                aria-label="Sort players"
-                className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-              >
-                <option value="NAME_ASC">Name (A to Z)</option>
-                <option value="OVR_DESC">Overall rating (high to low)</option>
-                <option value="RUNS_DESC">T20 runs (high to low)</option>
-                <option value="WICKETS_DESC">T20 wickets (high to low)</option>
-                <option value="SR_DESC">Strike rate (high to low)</option>
-              </select>
-            </span>
-          </label>
-        </div>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 1.5 }}>
+          <TextField
+            label="Search players"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Name, country, team, or style"
+            size="small"
+            sx={{ gridColumn: { xs: 'auto', sm: 'span 2', xl: 'span 1' } }}
+            slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search size={18} aria-hidden="true" /></InputAdornment> } }}
+          />
+          <TextField select label="League" value={leagueFilter} onChange={(event) => { setLeagueFilter(event.target.value); setTeamFilter('ALL'); }} size="small">
+            <MenuItem value="ALL">All leagues</MenuItem>
+            <MenuItem value="NONE">Global (no league)</MenuItem>
+            {leagues.map((league) => <MenuItem key={league.id} value={league.id}>{league.code}</MenuItem>)}
+          </TextField>
+          <TextField select label="Team" value={teamFilter} onChange={(event) => setTeamFilter(event.target.value)} size="small">
+            <MenuItem value="ALL">All teams</MenuItem>
+            <MenuItem value="UNASSIGNED">Free agents</MenuItem>
+            {teamsInLeague.map((team) => <MenuItem key={team.id} value={team.id}>{team.short_code} · {team.name}</MenuItem>)}
+          </TextField>
+          <TextField
+            select
+            label="Sort by"
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value as SortOption)}
+            size="small"
+            slotProps={{ input: { startAdornment: <InputAdornment position="start"><ArrowDownUp size={18} aria-hidden="true" /></InputAdornment> } }}
+          >
+            <MenuItem value="NAME_ASC">Name (A to Z)</MenuItem>
+            <MenuItem value="OVR_DESC">Overall rating (high to low)</MenuItem>
+            <MenuItem value="RUNS_DESC">T20 runs (high to low)</MenuItem>
+            <MenuItem value="WICKETS_DESC">T20 wickets (high to low)</MenuItem>
+            <MenuItem value="SR_DESC">Strike rate (high to low)</MenuItem>
+          </TextField>
+        </Box>
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="shrink-0 text-xs font-medium text-muted-foreground">Role</span>
-            <div role="group" aria-label="Filter by player role" className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                aria-pressed={roleFilter === 'ALL'}
-                onClick={() => setRoleFilter('ALL')}
-                className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${roleFilter === 'ALL' ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-              >All roles</button>
+            <ToggleButtonGroup exclusive size="small" value={roleFilter} aria-label="Filter by player role" onChange={(_, value: PlayerRole | 'ALL' | null) => value && setRoleFilter(value)}>
+              <ToggleButton value="ALL">All roles</ToggleButton>
               {ROLES_ORDER.map((role) => (
-                <button
+                <ToggleButton
                   key={role}
-                  type="button"
-                  aria-pressed={roleFilter === role}
-                  onClick={() => setRoleFilter(role)}
-                  className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${roleFilter === role ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-                >{ROLE_META[role].fullName}</button>
+                  value={role}
+                >{ROLE_META[role].fullName}</ToggleButton>
               ))}
-            </div>
+            </ToggleButtonGroup>
           </div>
 
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="shrink-0 text-xs font-medium text-muted-foreground">Player type</span>
-            <div role="group" aria-label="Filter by player type" className="flex flex-wrap gap-1.5">
+            <ToggleButtonGroup exclusive size="small" value={overseasFilter} aria-label="Filter by player type" onChange={(_, value: OverseasFilter | null) => value && setOverseasFilter(value)}>
               {([
                 { id: 'ALL', label: 'All players' },
                 { id: 'DOMESTIC', label: 'Domestic' },
                 { id: 'OVERSEAS', label: 'Overseas' },
               ] as Array<{ id: OverseasFilter; label: string }>).map((opt) => (
-                <button
+                <ToggleButton
                   key={opt.id}
-                  type="button"
-                  aria-pressed={overseasFilter === opt.id}
-                  onClick={() => setOverseasFilter(opt.id)}
-                  className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${overseasFilter === opt.id ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-                >{opt.label}</button>
+                  value={opt.id}
+                >{opt.label}</ToggleButton>
               ))}
-            </div>
+            </ToggleButtonGroup>
           </div>
         </div>
 
@@ -307,40 +267,24 @@ export function PlayersPage() {
 
       {/* Player Grid Cards */}
       {isLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} aria-hidden="true" className="h-64 rounded-xl border border-border bg-card" />
+            <Skeleton key={i} variant="rounded" height={256} />
           ))}
-        </div>
+        </Box>
       ) : isError ? (
-        <div role="alert" className="space-y-3 rounded-xl border border-[#d6a9a5] bg-[#fbf2f1] p-6 dark:border-[#653c38] dark:bg-[#251817]">
-          <h2 className="font-display text-lg font-semibold text-foreground">Could not load players</h2>
-          <p className="text-sm text-muted-foreground">
-            {error instanceof Error ? error.message : 'Unexpected database error'}
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span>Retry</span>
-          </button>
-        </div>
+        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void refetch()} startIcon={<RefreshCw size={16} />}>Retry</Button>}>
+          <Typography component="div" sx={{ fontWeight: 600 }}>Could not load players</Typography>
+          {error instanceof Error ? error.message : 'Unexpected database error'}
+        </Alert>
       ) : filteredPlayers.length === 0 ? (
-        <div className="space-y-3 rounded-xl border border-border bg-card px-6 py-12 text-center">
-          <h2 className="font-display text-xl font-semibold text-foreground">No matching players</h2>
-          <p className="text-sm text-muted-foreground">Try changing the search or filters.</p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-2 min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
-          >
-            Clear filters
-          </button>
-        </div>
+        <Box sx={{ textAlign: 'center', border: 1, borderColor: 'divider', borderRadius: 2, py: 6, px: 3 }}>
+          <Typography component="h2" variant="h6">No matching players</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>Try changing the search or filters</Typography>
+          <Button variant="contained" onClick={clearFilters} sx={{ mt: 2 }}>Clear filters</Button>
+        </Box>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
           {visiblePlayers.map((player) => (
             <PlayerCard
               key={player.id}
@@ -349,35 +293,25 @@ export function PlayersPage() {
               onViewStats={handleViewStats}
             />
           ))}
-        </div>
+        </Box>
       )}
 
       {!isLoading && !isError && filteredPlayers.length > PAGE_SIZE && (
-        <nav aria-label="Player pages" className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            Showing <span>{firstVisiblePlayer}?{lastVisiblePlayer}</span> of <span>{filteredPlayers.length}</span> players
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              disabled={currentPage === 1}
-              className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-            >Previous</button>
-            <span className="min-w-16 text-center text-sm text-muted-foreground">
+        <Box component="nav" aria-label="Player pages" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+          <Typography variant="body2" color="text.secondary">
+            Showing {firstVisiblePlayer}–{lastVisiblePlayer} of {filteredPlayers.length} players
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Button variant="outlined" size="small" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={currentPage === 1}>Previous</Button>
+            <Typography variant="body2" color="text.secondary" sx={{ minWidth: 56, textAlign: 'center' }}>
               {currentPage} / {pageCount}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
-              disabled={currentPage === pageCount}
-              className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-            >Next</button>
-          </div>
-        </nav>
+            </Typography>
+            <Button variant="outlined" size="small" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={currentPage === pageCount}>Next</Button>
+          </Box>
+        </Box>
       )}
 
       <PlayerStatsModal player={statsPlayer} onClose={handleCloseStats} />
-    </main>
+    </Container>
   );
 }

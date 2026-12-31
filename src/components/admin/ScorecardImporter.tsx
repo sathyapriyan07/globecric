@@ -85,7 +85,7 @@ function parseJsonInWorker(
   );
   const cardsByFile = new Map<number, NormalizedScorecardPayload[]>();
 
-  return new Promise((resolve, reject) => {
+  return new Promise<NormalizedScorecardPayload[][]>((resolve, reject) => {
     worker.onmessage = (event: MessageEvent<ScorecardImportWorkerResponse>) => {
       const message = event.data;
       if (message.type === 'batch') {
@@ -290,6 +290,11 @@ export function ScorecardImporter() {
       selectedImportJob.status !== 'pending' &&
       selectedImportJob.status !== 'running'
   );
+  const selectImportJob = (jobId: string) => {
+    setSelectedImportJobId(jobId);
+    setPurgeNotice(null);
+    setPurgeError(null);
+  };
 
   const playersById = useMemo(
     () => new Map(players.map((player) => [player.id, player])),
@@ -1910,8 +1915,86 @@ export function ScorecardImporter() {
         {!importJobsError && importJobs.length === 0 ? (
           <div className="text-xs text-[#6E6E73]">No import jobs recorded yet.</div>
         ) : importJobs.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            <div className="space-y-2 lg:hidden">
+              {importJobs.map((job) => (
+                <label
+                  key={job.id}
+                  className={`flex cursor-pointer gap-3 rounded-xl border p-3 transition-colors ${
+                    selectedImportJobId === job.id
+                      ? 'border-[#073B2D] bg-[#F2F7F4]'
+                      : 'border-[#E1E5E1] bg-white'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="selected-import-job-mobile"
+                    checked={selectedImportJobId === job.id}
+                    onChange={() => selectImportJob(job.id)}
+                    aria-label={`Select import job ${job.job_name}`}
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#073B2D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <span className="min-w-0 break-words text-sm font-semibold leading-5 text-[#1D1D1F]">
+                        {job.job_name}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold ${
+                          job.status === 'completed'
+                            ? 'bg-[#EAF8EE] text-[#1D1D1F]'
+                            : job.status === 'failed'
+                            ? 'bg-[#FEECEE] text-[#1D1D1F]'
+                            : 'bg-[#FFF7E6] text-[#1D1D1F]'
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[#6E6E73]">
+                      <span>{job.data_source}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{job.scope}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{new Date(job.created_at).toLocaleDateString()}</span>
+                      {job.purged_at && (
+                        <span className="rounded bg-[#EAF8EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D1D1F]">
+                          Purge complete
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-black/[0.06] pt-2.5 text-xs">
+                      <div>
+                        <span className="text-[#6E6E73]">New </span>
+                        <span className="font-semibold text-[#1D1D1F]">
+                          {job.imported_matches}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#6E6E73]">Updated </span>
+                        <span className="font-semibold text-[#1D1D1F]">
+                          {job.updated_matches}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#6E6E73]">Skipped </span>
+                        <span className="font-semibold text-[#1D1D1F]">
+                          {job.skipped_matches}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#6E6E73]">Failed </span>
+                        <span className="font-semibold text-[#1D1D1F]">
+                          {job.failed_matches}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </label>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[720px] text-left text-xs">
               <thead>
                 <tr className="text-[#6E6E73] border-b border-black/[0.06]">
                   <th className="py-2 pr-2 font-semibold">Select</th>
@@ -1930,12 +2013,9 @@ export function ScorecardImporter() {
                         type="radio"
                         name="selected-import-job"
                         checked={selectedImportJobId === job.id}
-                        onChange={() => {
-                          setSelectedImportJobId(job.id);
-                          setPurgeNotice(null);
-                          setPurgeError(null);
-                        }}
+                        onChange={() => selectImportJob(job.id)}
                         aria-label={`Select import job ${job.job_name}`}
+                        className="accent-[#073B2D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                       />
                     </td>
                     <td className="py-2 pr-3 font-medium text-[#1D1D1F]">
@@ -1972,8 +2052,9 @@ export function ScorecardImporter() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         ) : null}
         <div className="flex flex-col gap-3 border-t border-black/[0.06] pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 text-xs text-[#6E6E73]" aria-live="polite">
@@ -2003,7 +2084,7 @@ export function ScorecardImporter() {
               setPurgeError(null);
               setPurgeDialogOpen(true);
             }}
-            className="apple-btn-danger inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+            className="apple-btn-danger inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs disabled:!bg-[#E5E7EB] disabled:!text-[#6B7280] disabled:cursor-not-allowed disabled:opacity-100"
           >
             <Trash2 className="h-4 w-4" />
             Delete imported data

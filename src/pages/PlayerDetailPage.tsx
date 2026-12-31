@@ -1641,18 +1641,18 @@ export function PlayerDetailPage() {
   ] as const;
 
   return (
-    <main className="min-h-screen w-full bg-[#F7F7F6] pb-8 text-[#111]">
-      <div className="relative left-1/2 w-screen -translate-x-1/2 bg-[#F7F7F6] pb-4 text-[#111]">
+    <main className="min-h-screen w-full bg-background pb-8 text-foreground">
+      <div className="relative left-1/2 w-screen -translate-x-1/2 bg-background pb-4 text-foreground">
         <section className="mx-auto max-w-7xl px-3 pb-0.5 pt-3 sm:px-8 sm:pt-4">
           <div className="mb-4 flex items-center gap-1.5 text-[11px] font-medium text-[#555]">
             <Link to="/" className="transition-colors hover:text-white">
               Home
             </Link>
             <ChevronRight className="h-3 w-3" aria-hidden="true" />
-            <span className="truncate text-[#111]">{playerFullName}</span>
+            <span className="truncate text-foreground">{playerFullName}</span>
           </div>
 
-          <article className="relative isolate flex flex-col items-center overflow-hidden pb-4 text-center text-[#111]">
+          <article className="relative isolate flex flex-col items-center overflow-hidden pb-4 text-center text-foreground">
             <div
               aria-hidden="true"
               className="absolute inset-0 z-0 hidden opacity-30"
@@ -1729,10 +1729,10 @@ export function PlayerDetailPage() {
                         : ''
                     }`}
                   >
-                    <dt className="text-[9px] font-medium leading-4 text-[#666] sm:text-[10px]">
+                    <dt className="text-[9px] font-medium leading-4 text-muted-foreground sm:text-[10px]">
                       {item.label}
                     </dt>
-                    <dd className="break-words text-xs font-semibold leading-4 text-[#111] sm:text-[13px]">
+                    <dd className="break-words text-xs font-semibold leading-4 text-foreground sm:text-[13px]">
                       {item.value}
                     </dd>
                   </div>
@@ -1743,7 +1743,7 @@ export function PlayerDetailPage() {
         </section>
       </div>
 
-      <div className="border-y border-black/10 bg-[#F7F7F6]">
+      <div className="border-y border-border bg-background">
         <div className="mx-auto max-w-7xl px-4 py-2 sm:px-8">
           <PillNavTabs
             items={playerDetailTabs.map((tab) => ({ key: tab.key, label: tab.label }))}
@@ -1761,7 +1761,7 @@ export function PlayerDetailPage() {
 
       {activePageTab === 'overview' && (
         <section className="space-y-5">
-          {playerBio.trim() && <section className="border-b border-black/10 pb-5"><h2 className="mb-2 text-xs font-bold uppercase">Biography</h2><p className={`text-left text-xs leading-snug text-[#333] ${isBiographyExpanded ? '' : 'line-clamp-3'}`}>{playerBio.trim()}</p><button type="button" onClick={() => setIsBiographyExpanded((expanded) => !expanded)} className="mt-1 text-xs font-semibold text-[#16749A] hover:underline">{isBiographyExpanded ? 'View less' : 'View more'}</button></section>}
+          {playerBio.trim() && <section className="border-b border-border pb-5"><h2 className="mb-2 text-xs font-bold">Biography</h2><p className={`text-left text-xs leading-snug text-muted-foreground ${isBiographyExpanded ? '' : 'line-clamp-3'}`}>{playerBio.trim()}</p><button type="button" onClick={() => setIsBiographyExpanded((expanded) => !expanded)} className="mt-1 text-xs font-semibold text-primary hover:underline">{isBiographyExpanded ? 'View less' : 'View more'}</button></section>}
           {assignedTeams.length > 0 && <PlayerTeamSeasonStack teams={assignedTeams} />}
         </section>
       )}

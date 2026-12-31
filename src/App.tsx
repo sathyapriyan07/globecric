@@ -1,7 +1,10 @@
 import { lazy, Suspense } from 'react';
+import { Box, Container, Typography } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Navbar } from './components/Navbar';
 import { MobileActionNavbar } from './components/MobileActionNavbar';
+import { MuiThemeProvider } from './components/MuiThemeProvider';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 
@@ -32,42 +35,51 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <BrowserRouter>
-            <div className="app-shell flex min-h-screen w-full min-w-0 flex-col overflow-x-clip bg-background text-foreground transition-colors duration-200">
-              <div className="min-w-0 flex-1">
-                <Suspense fallback={<div className="mx-auto flex min-h-48 max-w-7xl items-center justify-center text-sm text-muted-foreground">Loading page…</div>}>
-                  <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/leagues" element={<LeaguesPage />} />
-                    <Route path="/leagues/:code" element={<LeagueDetailPage />} />
-                    <Route path="/teams" element={<TeamsPage />} />
-                    <Route path="/teams/:id" element={<TeamDetailPage />} />
-                    <Route path="/players" element={<PlayersPage />} />
-                    <Route path="/players/:id" element={<PlayerDetailPage />} />
-                    <Route path="/search" element={<SearchPage />} />
-                    <Route path="/results" element={<ResultsPage />} />
-                    <Route path="/results/:year" element={<ResultsPage />} />
-                    <Route path="/matches/:id" element={<PublicMatchScorecardPage />} />
-                    <Route path="/downloader" element={<ScorecardDownloaderPage />} />
-                    <Route path="/auth" element={<AuthPage />} />
-                    <Route path="/admin" element={<AdminPage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </Suspense>
-              </div>
-              <footer className="border-t border-border bg-card mt-12">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-medium text-muted-foreground">
-                  <span>the20twenty</span>
-                  <span>IPL · BBL · SA20 · MLC</span>
-                </div>
-              </footer>
-              <MobileActionNavbar />
-            </div>
-          </BrowserRouter>
-        </AuthProvider>
-      </QueryClientProvider>
+      <MuiThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <BrowserRouter>
+              <Box className="app-shell" sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', minWidth: 0, overflowX: 'clip', pb: { xs: 'calc(88px + env(safe-area-inset-bottom))', md: 0 } }}>
+                <Navbar />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Suspense
+                    fallback={
+                      <Box role="status" sx={{ display: 'flex', minHeight: 192, alignItems: 'center', justifyContent: 'center' }}>
+                        <Typography variant="body2" color="text.secondary">Loading page…</Typography>
+                      </Box>
+                    }
+                  >
+                    <Routes>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/leagues" element={<LeaguesPage />} />
+                      <Route path="/leagues/:code" element={<LeagueDetailPage />} />
+                      <Route path="/teams" element={<TeamsPage />} />
+                      <Route path="/teams/:id" element={<TeamDetailPage />} />
+                      <Route path="/players" element={<PlayersPage />} />
+                      <Route path="/players/:id" element={<PlayerDetailPage />} />
+                      <Route path="/search" element={<SearchPage />} />
+                      <Route path="/results" element={<ResultsPage />} />
+                      <Route path="/results/:year" element={<ResultsPage />} />
+                      <Route path="/matches/:id" element={<PublicMatchScorecardPage />} />
+                      <Route path="/downloader" element={<ScorecardDownloaderPage />} />
+                      <Route path="/auth" element={<AuthPage />} />
+                      <Route path="/admin" element={<AdminPage />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Suspense>
+                </Box>
+                <Box component="footer" sx={{ mt: 6, borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
+                  <Container maxWidth="lg" sx={{ py: 2.5, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>the20twenty</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>IPL · BBL · SA20 · MLC</Typography>
+                  </Container>
+                </Box>
+                <MobileActionNavbar />
+              </Box>
+            </BrowserRouter>
+          </AuthProvider>
+        </QueryClientProvider>
+      </MuiThemeProvider>
     </ThemeProvider>
   );
 }

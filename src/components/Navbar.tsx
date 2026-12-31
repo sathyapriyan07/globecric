@@ -1,195 +1,129 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ChevronDown, Menu, Moon, Sun, X } from 'lucide-react';
+import { AppBar, Box, Button, IconButton, Link, Menu, MenuItem, Toolbar, Tooltip, Typography } from '@mui/material';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronDown, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+
+const navigation = [
+  { label: 'Home', to: '/' },
+  { label: 'Leagues', to: '/leagues' },
+  { label: 'Teams', to: '/teams' },
+  { label: 'Players', to: '/players' },
+  { label: 'Results', to: '/results' },
+];
 
 export function Navbar() {
   const { user, signOut } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
   const navigate = useNavigate();
+  const [toolsAnchor, setToolsAnchor] = useState<HTMLElement | null>(null);
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap shrink-0 px-2.5 py-2 rounded-md text-xs font-medium transition-colors ${
-      isActive
-        ? 'bg-[#EAF2FF] dark:bg-[#142A48] text-[#005DBA] dark:text-[#B9D7FF]'
-        : 'text-[#6E6E73] dark:text-[#A1A1AA] hover:text-[#1D1D1F] dark:hover:text-white hover:bg-[#F6F7F6] dark:hover:bg-[#222523]'
-    }`;
-  const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center min-h-9 px-3 rounded-md text-xs font-medium transition-colors ${
-      isActive
-        ? 'bg-[#EAF2FF] dark:bg-[#142A48] text-[#005DBA] dark:text-[#B9D7FF]'
-        : 'text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#EFEFEE] dark:hover:bg-[#222523]'
-    }`;
+  const closeTools = () => setToolsAnchor(null);
 
   const handleSignOut = async () => {
     await signOut();
-    setMobileOpen(false);
     navigate('/');
   };
 
   return (
-    <header
-      className="sticky top-0 z-40 border-b border-border"
-      style={{ backgroundColor: 'var(--portal-nav)' }}
+    <AppBar
+      position="sticky"
+      color="default"
+      elevation={0}
+      sx={{ bgcolor: 'background.paper', color: 'text.primary', borderBottom: 1, borderColor: 'divider' }}
     >
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 md:gap-4">
-        {/* Zone 1: Brand wordmark */}
+      <Toolbar
+        disableGutters
+        sx={{
+          width: '100%',
+          maxWidth: 1200,
+          minHeight: 56,
+          px: { xs: 2, sm: 3 },
+          mx: 'auto',
+          gap: { xs: 1.5, md: 3 },
+        }}
+      >
         <Link
+          component={RouterLink}
           to="/"
-          className="font-display shrink-0 whitespace-nowrap text-sm font-semibold tracking-tight text-foreground sm:text-base"
+          underline="none"
+          color="text.primary"
+          sx={{ flexShrink: 0 }}
+          aria-label="the20twenty home"
         >
-          the20twenty
+          <Typography sx={{ fontFamily: '"Manrope Variable", Manrope, sans-serif', fontWeight: 600, fontSize: 16 }}>
+            the20twenty
+          </Typography>
         </Link>
 
-        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Main navigation">
-          <NavLink to="/" end className={navLinkClass}>
-            Home
-          </NavLink>
-          <NavLink to="/leagues" className={navLinkClass}>
-            Leagues
-          </NavLink>
-          <NavLink to="/teams" className={navLinkClass}>
-            Teams
-          </NavLink>
-          <NavLink to="/players" className={navLinkClass}>
-            Players
-          </NavLink>
-          <NavLink to="/results" className={navLinkClass}>
-            Results
-          </NavLink>
-          <details className="group relative">
-            <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-              Tools
-              <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="absolute right-0 top-full z-50 mt-1 min-w-36 border border-border bg-card p-1 shadow-md">
-              <NavLink to="/downloader" className={({ isActive }) => `block rounded-sm px-2.5 py-2 text-xs font-medium ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                Scorecard downloader
-              </NavLink>
-              <NavLink to="/admin" className={({ isActive }) => `block rounded-sm px-2.5 py-2 text-xs font-medium ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                Admin
-              </NavLink>
-            </div>
-          </details>
-        </nav>
-
-        {/* Zone 3: Theme Toggle + Primary Action */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface-raised text-foreground transition-colors hover:bg-muted"
+        <Box component="nav" aria-label="Main navigation" sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.5 }}>
+          {navigation.map(({ label, to }) => {
+            const active = to === '/' ? location.pathname === '/' : location.pathname === to || location.pathname.startsWith(`${to}/`);
+            return (
+              <Button
+                key={to}
+                component={RouterLink}
+                to={to}
+                color={active ? 'primary' : 'inherit'}
+                aria-current={active ? 'page' : undefined}
+                sx={{
+                  px: 1.25,
+                  minWidth: 0,
+                  color: active ? 'primary.main' : 'text.secondary',
+                  bgcolor: active ? 'action.selected' : 'transparent',
+                }}
+              >
+                {label}
+              </Button>
+            );
+          })}
+          <Button
+            id="tools-menu-button"
+            aria-haspopup="true"
+            aria-expanded={Boolean(toolsAnchor)}
+            aria-controls={toolsAnchor ? 'tools-menu' : undefined}
+            onClick={(event) => setToolsAnchor(event.currentTarget)}
+            endIcon={<ChevronDown size={16} aria-hidden="true" />}
+            sx={{ px: 1.25, minWidth: 0, color: 'text.secondary' }}
           >
-            {isDark ? <Sun className="w-3.5 h-3.5 text-[#1D1D1F]" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
+            Tools
+          </Button>
+          <Menu
+            id="tools-menu"
+            anchorEl={toolsAnchor}
+            open={Boolean(toolsAnchor)}
+            onClose={closeTools}
+            slotProps={{ list: { 'aria-labelledby': 'tools-menu-button' } }}
+          >
+            <MenuItem component={RouterLink} to="/downloader" onClick={closeTools}>Scorecard downloader</MenuItem>
+            <MenuItem component={RouterLink} to="/admin" onClick={closeTools}>Admin</MenuItem>
+          </Menu>
+        </Box>
 
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, ml: 'auto' }}>
+          <Tooltip title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+            <IconButton
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              size="small"
+              sx={{ width: 36, height: 36 }}
+            >
+              {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+            </IconButton>
+          </Tooltip>
           {user ? (
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="hidden md:inline-flex apple-btn-secondary px-2.5 py-1 text-[10px] whitespace-nowrap shrink-0"
-            >
-              Sign Out
-            </button>
+            <Button onClick={() => void handleSignOut()} size="small" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+              Sign out
+            </Button>
           ) : (
-            <Link
-              to="/auth"
-              className="hidden md:inline-flex apple-btn-primary px-2.5 py-1 text-[10px] whitespace-nowrap shrink-0"
-            >
-              Sign In
-            </Link>
+            <Button component={RouterLink} to="/auth" variant="contained" size="small">
+              Sign in
+            </Button>
           )}
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted md:hidden"
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="space-y-1 border-t border-border bg-card px-3 py-2 md:hidden">
-          <NavLink
-            to="/"
-            end
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Home
-          </NavLink>
-          <NavLink
-            to="/leagues"
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Leagues
-          </NavLink>
-          <NavLink
-            to="/teams"
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Teams
-          </NavLink>
-          <NavLink
-            to="/players"
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Players
-          </NavLink>
-          <NavLink
-            to="/results"
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Results
-          </NavLink>
-          <NavLink
-            to="/downloader"
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Downloader
-          </NavLink>
-          <NavLink
-            to="/admin"
-            onClick={() => setMobileOpen(false)}
-            className={mobileNavLinkClass}
-          >
-            Admin Console
-          </NavLink>
-          <div className="pt-1.5 border-t border-black/[0.08] dark:border-white/10">
-            {user ? (
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="w-full apple-btn-secondary min-h-9 px-3 py-2 text-[10px]"
-              >
-                Sign Out ({user.email})
-              </button>
-            ) : (
-              <Link
-                to="/auth"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center w-full apple-btn-primary min-h-9 px-3 py-2 text-[10px]"
-              >
-                Sign In / Sign Up
-              </Link>
-            )}
-          </div>
-        </div>
-      )}
-    </header>
+        </Box>
+      </Toolbar>
+    </AppBar>
   );
 }

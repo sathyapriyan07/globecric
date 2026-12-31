@@ -73,6 +73,7 @@ export function TournamentsManager({ onOpenTournamentMatches }: TournamentsManag
   const [formName, setFormName] = useState('');
   const [formShortCode, setFormShortCode] = useState('');
   const [formFormat, setFormFormat] = useState<CricketFormat>('T20');
+  const [formLeagueId, setFormLeagueId] = useState('');
   const [formSeason, setFormSeason] = useState('');
   const [formActive, setFormActive] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
@@ -129,6 +130,7 @@ export function TournamentsManager({ onOpenTournamentMatches }: TournamentsManag
     setFormName('');
     setFormShortCode('');
     setFormFormat('T20');
+    setFormLeagueId('');
     setFormSeason(String(new Date().getFullYear()));
     setFormActive(true);
     setFormError(null);
@@ -140,6 +142,7 @@ export function TournamentsManager({ onOpenTournamentMatches }: TournamentsManag
     setFormName(tournament.name);
     setFormShortCode(tournament.short_code);
     setFormFormat(tournament.format);
+    setFormLeagueId(tournament.league_id ?? '');
     setFormSeason(tournament.season);
     setFormActive(tournament.is_active);
     setFormError(null);
@@ -183,6 +186,7 @@ export function TournamentsManager({ onOpenTournamentMatches }: TournamentsManag
 
     const parsed = tournamentFormSchema.safeParse({
       name: formName,
+      league_id: formLeagueId || null,
       short_code: formShortCode,
       format: formFormat,
       season: formSeason,
@@ -553,6 +557,23 @@ export function TournamentsManager({ onOpenTournamentMatches }: TournamentsManag
                   className="apple-input w-full px-3 py-2 text-xs"
                   required
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#6E6E73] mb-1">
+                  League
+                </label>
+                <select
+                  value={formLeagueId}
+                  onChange={(e) => setFormLeagueId(e.target.value)}
+                  className="apple-input w-full px-3 py-2 text-xs font-medium"
+                >
+                  <option value="">No league assigned</option>
+                  {leagues.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-[#6E6E73]">Use this to group season competitions under a league, such as IPL 2026 → Indian Premier League.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

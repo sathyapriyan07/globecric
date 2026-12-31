@@ -2173,7 +2173,8 @@ export function useTournaments(activeOnly = false) {
           .from('tournaments')
           .select(
             `
-            id, name, short_code, format, season, is_active, created_at, updated_at,
+            id, league_id, name, short_code, format, season, is_active, created_at, updated_at,
+            league:leagues(id, code, name),
             teams:tournament_teams(id, tournament_id, name, short_code, color_hex, logo_url, created_at, updated_at)
           `
           )
@@ -2202,11 +2203,13 @@ export function useTournaments(activeOnly = false) {
           : [];
         return {
           id: String(row.id),
+          league_id: (row.league_id as string | null | undefined) ?? null,
           name: String(row.name ?? ''),
           short_code: String(row.short_code ?? ''),
           format: String(row.format ?? 'T20') as CricketFormat,
           season: String(row.season ?? ''),
           is_active: Boolean(row.is_active),
+          league: (Array.isArray(row.league) ? row.league[0] : row.league) as Tournament['league'],
           created_at: row.created_at as string | undefined,
           updated_at: row.updated_at as string | undefined,
           teams: [...rawTeams].sort((a, b) => a.short_code.localeCompare(b.short_code)),
@@ -2225,6 +2228,7 @@ export function useUpsertTournamentMutation() {
       short_code: string;
       format: CricketFormat;
       season: string;
+      league_id: string | null;
       is_active: boolean;
     }) => {
       const sb = getSupabase();
@@ -2233,6 +2237,7 @@ export function useUpsertTournamentMutation() {
         short_code: input.short_code.trim().toUpperCase(),
         format: input.format,
         season: input.season.trim(),
+        league_id: input.league_id,
         is_active: input.is_active,
       };
       const { error } = input.id

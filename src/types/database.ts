@@ -81,6 +81,7 @@ export interface TournamentTeam {
 
 export interface Tournament {
   id: string;
+  league_id?: string | null;
   name: string;
   short_code: string;
   format: CricketFormat;
@@ -89,6 +90,7 @@ export interface Tournament {
   created_at?: string;
   updated_at?: string;
   teams?: TournamentTeam[];
+  league?: Pick<League, 'id' | 'code' | 'name'> | null;
 }
 
 export interface PlayerTournamentPerformance {

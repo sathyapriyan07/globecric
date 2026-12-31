@@ -58,6 +58,35 @@ export interface HomeMatchesAndStandings {
   standings: HomeStandingRow[];
 }
 
+export interface HomePlayerSearchResult {
+  id: string;
+  name: string;
+  role: string;
+  nationality: string;
+}
+
+export function useHomePlayerSearch(search: string) {
+  const term = search.trim().replace(/[%_]/g, '');
+
+  return useQuery<HomePlayerSearchResult[]>({
+    queryKey: ['home-player-search', term],
+    enabled: isSupabaseConfigured && term.length >= 2,
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase()
+        .from('players')
+        .select('id, name, role, nationality')
+        .eq('is_active', true)
+        .ilike('name', `%${term}%`)
+        .order('name', { ascending: true })
+        .limit(6);
+
+      if (error) throw new Error(error.message);
+      return (data ?? []) as HomePlayerSearchResult[];
+    },
+  });
+}
+
 function normalizeTeam(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }

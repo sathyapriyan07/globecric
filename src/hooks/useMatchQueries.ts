@@ -757,6 +757,7 @@ export function useMatchScorecard(matchId?: string) {
 
 export interface MatchPlayerImageInfo {
   cardImageUrl: string | null;
+  imageUrl: string | null;
 }
 
 function isMissingOptionalColumn(message: string, column: string): boolean {
@@ -783,7 +784,7 @@ export function useMatchPlayerImages(playerIds: string[]) {
         const { data, error } = await sb
           .from('players')
           .select<string, Record<string, unknown>>(
-            `id${includeCardImage ? ', card_image_url' : ''}`
+            `id, image_url${includeCardImage ? ', card_image_url' : ''}`
           )
           .in('id', uniquePlayerIds);
         if (!error) {
@@ -805,6 +806,7 @@ export function useMatchPlayerImages(playerIds: string[]) {
             String(player.id),
             {
               cardImageUrl: (player.card_image_url as string | null | undefined) ?? null,
+              imageUrl: (player.image_url as string | null | undefined) ?? null,
             },
           ];
         })

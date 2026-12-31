@@ -151,6 +151,7 @@ interface CricsheetJson {
     event?: { name?: string; match_number?: number | string; stage?: string; group?: string };
     match_type?: string;
     match_type_number?: number | string;
+    officials?: Record<string, string[]>;
     outcome?: {
       winner?: string;
       by?: { runs?: number; wickets?: number; innings?: number };
@@ -641,6 +642,7 @@ function parseSingleCricsheetMatch(
       data_version: doc.meta?.data_version,
       match_type: info.match_type,
       stage: info.event?.stage,
+      ...(info.officials ? { officials: info.officials } : {}),
     },
   };
 

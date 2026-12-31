@@ -2,7 +2,6 @@ import { Fragment, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
-  ArrowLeft,
   Calendar,
   ChevronDown,
   Clock3,
@@ -10,10 +9,10 @@ import {
   ExternalLink,
   Flag,
   Info,
-  ListOrdered,
   MapPin,
   Trophy,
 } from 'lucide-react';
+import { MatchHeader, MatchTabs, type MatchCentreTab } from './MatchCentreHeader';
 import {
   useMatchDeliveries,
   useMatchPlayerImages,
@@ -25,7 +24,6 @@ import { usePlayers } from '../../hooks/useQueries';
 import { DEFAULT_PLAYER_CARD_IMAGE, sanitizeUrl } from '../../lib/constants';
 import { MatchSquadTab } from './MatchSquadTab';
 import { PillNavTabs } from '../ui/PillNavTabs';
-import { FlipCard } from '../ui/FlipCard';
 import type {
   CricketMatch,
   MatchFullScorecard,
@@ -48,6 +46,203 @@ interface MatchScorecardViewProps {
   compactHeader?: boolean;
 }
 
+function PerformerCard({
+  playerId,
+  name,
+  imageUrl,
+  figure,
+  metric,
+  type,
+}: {
+  playerId: string | null;
+  name: string;
+  imageUrl: string | null;
+  figure: string;
+  metric: string;
+  type: 'Batting' | 'Bowling';
+}) {
+  const photoUrl = sanitizeUrl(imageUrl);
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="flex min-w-0 items-center gap-3 border-b border-[#E1E5E1] py-2.5 dark:border-white/10">
+      <img
+        src={photoUrl && !failed ? photoUrl : DEFAULT_PLAYER_CARD_IMAGE}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          if (photoUrl && !failed) setFailed(true);
+        }}
+        className="h-11 w-11 shrink-0 rounded-full bg-[#E8ECE8] object-cover dark:bg-[#252B27]"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium text-[#1B2822] dark:text-[#F0F2EF]">
+          {playerId ? (
+            <Link to={`/players/${playerId}`} className="hover:text-[#073B2D] hover:underline dark:hover:text-white">
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+        </div>
+        <div className="mt-0.5 text-xs text-[#78827B] dark:text-[#A9B2AB]">
+          {type} · {metric}
+        </div>
+      </div>
+      <div className="shrink-0 text-right">
+        <div className="tabular-nums text-sm font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
+          {figure}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MatchHighlights({
+  result,
+  playerOfTheMatch,
+  tossResult,
+}: {
+  result: string;
+  playerOfTheMatch: string;
+  tossResult: string;
+}) {
+  const highlights = [
+    result,
+    playerOfTheMatch ? `Player of the Match: ${playerOfTheMatch}` : '',
+    tossResult,
+  ].filter(Boolean);
+
+  if (highlights.length === 0) return null;
+
+  return (
+    <section className="order-0">
+      <h2 className="font-display text-base font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
+        Match highlights
+      </h2>
+      <ul className="mt-2 divide-y divide-[#E1E5E1] dark:divide-white/10">
+        {highlights.map((highlight, index) => (
+          <li key={`${index}-${highlight}`} className="py-2 text-sm text-[#526158] dark:text-[#A9B2AB]">
+            {highlight}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function InningsSummary({
+  innings,
+  hundredMatch,
+  resolvePlayerName,
+}: {
+  innings: MatchInnings[];
+  hundredMatch: boolean;
+  resolvePlayerName: (playerId: string | null, fallbackName: string) => string;
+}) {
+  if (innings.length === 0) return null;
+
+  return (
+    <section className="order-2">
+      <h2 className="font-display text-base font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
+        Innings summary
+      </h2>
+      <div className="mt-2 divide-y divide-[#E1E5E1] dark:divide-white/10">
+        {innings.map((inn) => {
+          const partnerships = [...(inn.partnerships ?? [])]
+            .sort((a, b) => b.runs - a.runs)
+            .slice(0, 2);
+
+          return (
+            <article key={inn.id} className="py-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="min-w-0 truncate text-sm font-medium text-[#1B2822] dark:text-[#F0F2EF]">
+                  {toShortTeamCode(inn.batting_team_name)} · {formatInningsOrdinal(inn.innings_number)} innings
+                </h3>
+                <span className="shrink-0 tabular-nums text-sm font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
+                  {inn.total_runs}/{inn.total_wickets}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[#78827B] dark:text-[#A9B2AB]">
+                {hundredMatch ? formatHundredBalls(inn.overs) : `${inn.overs} overs`} · RR {Number(inn.run_rate).toFixed(2)}
+              </p>
+              <div className="mt-2 grid gap-2 text-xs text-[#526158] dark:text-[#A9B2AB] sm:grid-cols-2">
+                <div>
+                  <span className="font-medium text-[#1B2822] dark:text-[#F0F2EF]">Fall of wickets</span>
+                  <p className="mt-1">
+                    {(inn.fall_of_wickets ?? []).length > 0
+                      ? (inn.fall_of_wickets ?? [])
+                          .map((wicket) => `${wicket.wicket_number}-${wicket.score} (${resolvePlayerName(wicket.out_player_id, wicket.out_player_name)})`)
+                          .join(' · ')
+                      : 'No wicket data'}
+                  </p>
+                </div>
+                <div>
+                  <span className="font-medium text-[#1B2822] dark:text-[#F0F2EF]">Key partnerships</span>
+                  {partnerships.length > 0 ? (
+                    <ul className="mt-1 space-y-1">
+                      {partnerships.map((partnership) => (
+                        <li key={partnership.id}>
+                          {resolvePlayerName(partnership.batter1_player_id, partnership.batter1_name)} &amp;{' '}
+                          {resolvePlayerName(partnership.batter2_player_id, partnership.batter2_name)}: {partnership.runs} ({partnership.balls})
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1">No partnership data</p>
+                  )}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function InningsSelector({
+  innings,
+  match,
+  selectedInningsId,
+  homeShort,
+  awayShort,
+  onChange,
+}: {
+  innings: MatchInnings[];
+  match: CricketMatch;
+  selectedInningsId: string;
+  homeShort: string;
+  awayShort: string;
+  onChange: (inningsId: string) => void;
+}) {
+  return (
+    <PillNavTabs
+      ariaLabel="Select innings scorecard"
+      selectedKey={selectedInningsId}
+      onSelectionChange={onChange}
+      items={innings.map((inn) => {
+        const code = teamNamesMatch(inn.batting_team_name, match.home_team_name)
+          ? homeShort
+          : teamNamesMatch(inn.batting_team_name, match.away_team_name)
+            ? awayShort
+            : toShortTeamCode(inn.batting_team_name);
+        return {
+          key: inn.id,
+          label: inn.super_over ? `SO ${code}` : `${formatInningsOrdinal(inn.innings_number)} ${code}`,
+        };
+      })}
+      collapse="never"
+      size="sm"
+      surface="none"
+      className="innings-nav"
+    />
+  );
+}
+
 function ScorecardPlayerImage({
   image,
   bare = false,
@@ -59,7 +254,7 @@ function ScorecardPlayerImage({
 }) {
   const [failedCardImageUrl, setFailedCardImageUrl] = useState<string | null>(null);
   const [failedPlaceholder, setFailedPlaceholder] = useState(false);
-  const cardImageUrl = sanitizeUrl(image?.cardImageUrl);
+  const cardImageUrl = sanitizeUrl(image?.cardImageUrl || image?.imageUrl);
   const usingPlaceholder =
     !cardImageUrl || failedCardImageUrl === cardImageUrl;
   const imageSrc = usingPlaceholder ? DEFAULT_PLAYER_CARD_IMAGE : cardImageUrl;
@@ -347,7 +542,7 @@ function TeamCrest({
       />
     );
   }
-  const bg = side.team?.color_hex || '#2563EB';
+  const bg = side.team?.color_hex || '#073B2D';
   return (
     <div
       className={`${sizeClass} flex items-center justify-center text-white font-semibold tracking-tight shrink-0 shadow-sm border border-white/15 select-none`}
@@ -461,7 +656,7 @@ function MatchTeamFormAndHistory({
   return (
     <div className="space-y-3">
       <section className="apple-card rounded-none bg-white dark:bg-[#1C1C21] overflow-hidden">
-        <div className="px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#FAFAFC] dark:bg-white/[0.03]">
+        <div className="px-3 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#FAFAFC] dark:bg-white/[0.03]">
           <h2 className="font-display text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
             Team form{' '}
             <span className="ml-1 font-normal text-[#6E6E73] dark:text-[#A1A1AA]">
@@ -478,7 +673,7 @@ function MatchTeamFormAndHistory({
             Loading team form…
           </p>
         ) : (
-          <div className="px-4">
+          <div className="px-3">
             {[
               { side: leftSide, teamMatches: leftForm },
               { side: rightSide, teamMatches: rightForm },
@@ -506,6 +701,10 @@ function MatchTeamFormAndHistory({
                           recentMatch.status === 'Scheduled' &&
                           !recentMatch.winning_team &&
                           !recentMatch.match_result;
+                        const isLive =
+                          recentMatch.status === 'Live' &&
+                          !recentMatch.winning_team &&
+                          !recentMatch.match_result;
                         const teamWon =
                           teamNamesMatch(recentMatch.winning_team, side.name) ||
                           teamNamesMatch(recentMatch.winning_team, side.shortCode);
@@ -513,6 +712,8 @@ function MatchTeamFormAndHistory({
                         const isDraw = /tie|draw/i.test(recentMatch.match_result || '');
                         const label = isUpcoming
                           ? '*'
+                          : isLive
+                            ? '•'
                           : isAbandoned
                           ? 'A'
                           : isDraw
@@ -520,18 +721,31 @@ function MatchTeamFormAndHistory({
                           : teamWon
                           ? 'W'
                           : 'L';
-                        const resultClass = isUpcoming
+                        const resultClass = isUpcoming || isLive
                           ? 'border border-black/[0.18] dark:border-white/[0.2] text-[#6E6E73] dark:text-[#A1A1AA]'
                           : isDraw || isAbandoned
-                          ? 'bg-[#8A8A8E] text-white'
+                          ? 'bg-[#78827B] text-white'
                           : teamWon
-                          ? 'bg-[#168A2E] text-white'
-                          : 'bg-[#D92D20] text-white';
+                          ? 'bg-[#073B2D] text-white'
+                          : 'bg-[#A64A3A] text-white';
+                        const resultLabel = isUpcoming
+                          ? 'Upcoming'
+                          : isLive
+                            ? 'Live'
+                          : isAbandoned
+                            ? 'Abandoned or no result'
+                            : isDraw
+                              ? 'Draw or tie'
+                              : teamWon
+                                ? 'Win'
+                                : 'Loss';
                         return (
                           <span
                             key={recentMatch.id}
+                            role="img"
+                            aria-label={`${side.name}: ${resultLabel}`}
                             title={`${recentMatch.title || recentMatch.match_result || recentMatch.status} · ${formatHeroDate(recentMatch.match_date)}`}
-                            className={`inline-flex h-7 w-7 items-center justify-center rounded-none text-[11px] font-semibold ${resultClass}`}
+                            className={`inline-flex h-7 w-7 items-center justify-center text-[11px] font-semibold ${resultClass}`}
                           >
                             {label}
                           </span>
@@ -549,7 +763,7 @@ function MatchTeamFormAndHistory({
                             [teamRowKey]: !previous[teamRowKey],
                           }))
                         }
-                        className="ml-0.5 p-0.5"
+                        className="ml-0.5 rounded p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#073B2D]"
                       >
                         <ChevronDown
                           aria-hidden="true"
@@ -596,8 +810,8 @@ function MatchTeamFormAndHistory({
                 </div>
               );
             })}
-            <p className="py-1.5 text-[10px] text-[#6E6E73] dark:text-[#A1A1AA]">
-              * Upcoming match
+            <p className="py-1.5 text-[10px] text-[#78827B] dark:text-[#A9B2AB]">
+              * Upcoming · • Live
             </p>
           </div>
         )}
@@ -614,7 +828,7 @@ function MatchTeamFormAndHistory({
           <button
             type="button"
             onClick={() => setShowAllHeadToHead((showAll) => !showAll)}
-            className="shrink-0 text-xs font-semibold text-[#007AFF] dark:text-[#64B5F6]"
+            className="shrink-0 rounded px-1 text-xs font-medium text-[#073B2D] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#073B2D] dark:text-[#B7D1BF]"
           >
             {showAllHeadToHead ? 'Show Last 10' : 'All Matches'}
           </button>
@@ -640,7 +854,7 @@ function MatchTeamFormAndHistory({
                   {leftSide.shortCode}
                 </span>
               </div>
-              <div className="text-2xl font-semibold tracking-widest text-[#263B54] dark:text-[#C7D2E3]">
+              <div className="tabular-nums text-2xl font-semibold text-[#073B2D] dark:text-[#C7D9CE]">
                 {leftWins} - {rightWins}
               </div>
               <div className="flex flex-col items-center gap-1">
@@ -693,7 +907,7 @@ function MatchTeamFormAndHistory({
                   <Link
                     key={headToHeadMatch.id}
                     to={`/matches/${headToHeadMatch.id}`}
-                    className="block rounded-xl bg-[#F1F6F8] px-2.5 py-2 hover:bg-[#E9F0F3] transition-colors dark:bg-[#101E23] dark:hover:bg-[#14262D]"
+                    className="block border-b border-[#E1E5E1] px-2.5 py-2 hover:bg-white/70 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#073B2D] dark:border-white/10 dark:hover:bg-white/[0.04]"
                   >
                     <div className="mb-1.5 text-[10px] leading-4 text-[#6E6E73] dark:text-[#A1A1AA]">
                       {matchTitle}
@@ -753,7 +967,7 @@ export function MatchScorecardView({
   compactHeader = false,
 }: MatchScorecardViewProps) {
   const { match, innings, deliveriesCount } = scorecard;
-  const [activeTab, setActiveTab] = useState<'summary' | 'scorecard' | 'info'>('summary');
+  const [activeTab, setActiveTab] = useState<MatchCentreTab>('summary');
   const [activeInningsIdx, setActiveInningsIdx] = useState(0);
   const [partnershipInningsIdx, setPartnershipInningsIdx] = useState(0);
   const [phaseInningsId, setPhaseInningsId] = useState<string | null>(null);
@@ -1047,6 +1261,8 @@ export function MatchScorecardView({
     match.season?.match(/(\d{4})/)?.[1] ??
     null;
   const seriesHref = buildResultsUrl(matchYear, leagueInfo.key);
+  const homeMatchScore = formatTeamScore(homeSide.innings, hundredMatch);
+  const awayMatchScore = formatTeamScore(awaySide.innings, hundredMatch);
   const recentTeamMatches = [...teamInsightMatches].sort(
     (a, b) => b.match_date.localeCompare(a.match_date)
   );
@@ -1080,6 +1296,31 @@ export function MatchScorecardView({
     for (const key of keys) {
       const value = match.raw_metadata?.[key];
       if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return '';
+  };
+  const rawInfoList = (...keys: string[]) => {
+    for (const key of keys) {
+      const value = match.raw_metadata?.[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+      if (Array.isArray(value)) {
+        const names = value.filter(
+          (item): item is string => typeof item === 'string' && Boolean(item.trim())
+        );
+        if (names.length > 0) return names.join(', ');
+      }
+      if (value && typeof value === 'object') {
+        const names = Object.values(value as Record<string, unknown>).flatMap((entry) =>
+          Array.isArray(entry)
+            ? entry.filter(
+                (item): item is string => typeof item === 'string' && Boolean(item.trim())
+              )
+            : typeof entry === 'string' && entry.trim()
+              ? [entry.trim()]
+              : []
+        );
+        if (names.length > 0) return Array.from(new Set(names)).join(', ');
+      }
     }
     return '';
   };
@@ -1124,6 +1365,12 @@ export function MatchScorecardView({
           },
         ]
       : []),
+    ...(match.season
+      ? [{ label: 'Season', value: match.season, icon: <Calendar className="h-3.5 w-3.5" /> }]
+      : []),
+    ...(match.format
+      ? [{ label: 'Format', value: match.format, icon: <Info className="h-3.5 w-3.5" /> }]
+      : []),
     ...(infoDate
       ? [{ label: 'Date', value: infoDate, icon: <Calendar className="h-3.5 w-3.5" /> }]
       : []),
@@ -1141,6 +1388,15 @@ export function MatchScorecardView({
       : []),
     ...(tossText
       ? [{ label: 'Toss', value: tossText, icon: <Flag className="h-3.5 w-3.5" /> }]
+      : []),
+    ...(rawInfoList('umpires', 'officials', 'match_officials', 'referee')
+      ? [
+          {
+            label: 'Match officials',
+            value: rawInfoList('umpires', 'officials', 'match_officials', 'referee'),
+            icon: <Info className="h-3.5 w-3.5" />,
+          },
+        ]
       : []),
     ...(rawInfoValue('points')
       ? [
@@ -1176,9 +1432,6 @@ export function MatchScorecardView({
     playerOfTheMatch?.name ||
     match.player_of_match_name ||
     '';
-  const potmNameParts = potmCardName.trim().split(/\s+/).filter(Boolean);
-  const potmSurname = potmNameParts.pop() ?? '';
-  const potmFirstNames = potmNameParts.join(' ');
   const potmImageUrl = sanitizeUrl(
     playerOfTheMatch?.card_image_url || playerOfTheMatch?.image_url
   );
@@ -1189,7 +1442,6 @@ export function MatchScorecardView({
     potmImageUrl && !potmImageFailed ? potmImageUrl : DEFAULT_PLAYER_CARD_IMAGE;
   const usingPotmImagePlaceholder = potmImageSrc === DEFAULT_PLAYER_CARD_IMAGE;
   const potmTeamLogo = sanitizeUrl(potmMatchTeam?.logo_url);
-  const potmTeamColor = potmMatchTeam?.color_hex || '#E4002B';
   const potmFooterLabel =
     getMatchStageLabel(match.match_number, match.title) ||
     (match.match_number.trim()
@@ -1199,9 +1451,7 @@ export function MatchScorecardView({
     <div className={compactHeader ? 'space-y-4' : 'space-y-0'}>
       <div
         className={
-          compactHeader
-            ? ''
-            : 'relative left-1/2 w-screen -translate-x-1/2'
+          compactHeader ? '' : 'w-full'
         }
       >
       {/* Match result header */}
@@ -1289,115 +1539,62 @@ export function MatchScorecardView({
         )}
       </section>
       ) : (
-        <section className="relative isolate overflow-hidden bg-transparent text-[#1D1D1F] dark:text-[#F5F5F7]">
-          <div className="relative mx-auto max-w-7xl px-3 py-2 sm:px-8 sm:py-3">
-            <div className="flex h-6 items-center justify-between gap-2">
-              <Link
-                to={seriesHref}
-                aria-label={`Back to ${seriesLabel || 'results'}`}
-                className="inline-flex min-w-0 items-center gap-1 rounded-md p-1 text-[#586474] transition-colors hover:bg-black/[0.05] hover:text-[#1D1D1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-white"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-                <span className="truncate text-[10px] font-medium">
-                  Back to {seriesLabel ? `${seriesLabel} results` : 'Results'}
-                </span>
-              </Link>
-              {(onEditScorecard || publicLinkTo) && (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {onEditScorecard && (
-                    <button
-                      type="button"
-                      onClick={onEditScorecard}
-                      className="rounded border border-[#D8DEE5] bg-white/70 px-2 py-1 text-[9px] font-medium text-[#1D1D1F] transition-colors hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08]"
-                    >
-                      {innings.length === 0 ? 'Add Scorecard' : 'Edit Scorecard'}
-                    </button>
-                  )}
-                  {publicLinkTo && (
-                    <Link
-                      to={publicLinkTo}
-                      className="inline-flex items-center gap-1 rounded border border-[#D8DEE5] bg-white/70 px-2 py-1 text-[9px] font-medium text-[#1D1D1F] transition-colors hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08]"
-                    >
-                      Open Page
-                      <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
-            <h1 className="sr-only">
-              {match.title || `${leftSide.name} vs ${rightSide.name}`}
-            </h1>
-            <div className="mt-1 text-center text-[10px] font-semibold leading-4 text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-xs">
-              {heroResultText}
-            </div>
-
-            <div className="relative mt-2 flex h-[126px] overflow-hidden rounded-lg">
-              {[{ side: leftSide, score: leftScore }, { side: rightSide, score: rightScore }].map(
-                ({ side, score }) => (
-                  <div
-                    key={side.id ?? side.name}
-                    className="relative flex min-w-0 flex-1 flex-col items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7]"
-                  >
-                    <TeamCrest side={side} size="hero" />
-                    <span className="mt-0.5 text-[10px] font-bold">{side.shortCode}</span>
-                    <span className="mt-0.5 text-base font-bold leading-5 sm:text-lg">
-                      {score.score.replace(/-/g, '/')}
-                    </span>
-                    {score.overs && (
-                      <span className="text-[10px] leading-3 text-white/75">{score.overs}</span>
-                    )}
-                  </div>
-                )
-              )}
-              <span className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 text-[10px] font-bold text-[#6E6E73] dark:text-[#A1A1AA]">
-                VS
-              </span>
-            </div>
-
-            <div className="mt-2 text-center text-[10px] font-semibold leading-4 text-[#1D1D1F] dark:text-[#F5F5F7]">
-              {matchFooterStatus}
-              {infoDate && `${matchFooterStatus ? ' · ' : ''}${infoDate}`}
-              {matchTime && `, ${matchTime}`}
-            </div>
-            {match.venue && (
-              <div className="text-center text-[10px] leading-4 text-[#586474] dark:text-[#A1A1AA]">
-                {match.venue}
-              </div>
-            )}
-          </div>
-        </section>
+        <MatchHeader
+          seriesLabel={seriesLabel || getDisplayCompetitionName(match.series_name || match.title)}
+          seriesHref={seriesHref}
+          matchOrdinal={matchOrdinal || match.title}
+          stage={matchStageLabel}
+          status={match.status === 'Abandoned' ? 'No result' : match.status}
+          result={heroResultText}
+          date={matchDate}
+          time={matchTime}
+          venue={match.venue}
+          homeTeam={{
+            name: homeSide.name,
+            shortCode: homeSide.shortCode,
+            logoUrl: homeSide.team?.logo_url ?? null,
+            color: homeSide.team?.color_hex ?? null,
+            score: homeMatchScore.score.replace(/-/g, '/'),
+            overs: homeMatchScore.overs,
+            href: match.home_team?.id ? `/teams/${match.home_team.id}` : null,
+          }}
+          awayTeam={{
+            name: awaySide.name,
+            shortCode: awaySide.shortCode,
+            logoUrl: awaySide.team?.logo_url ?? null,
+            color: awaySide.team?.color_hex ?? null,
+            score: awayMatchScore.score.replace(/-/g, '/'),
+            overs: awayMatchScore.overs,
+            href: match.away_team?.id ? `/teams/${match.away_team.id}` : null,
+          }}
+        />
       )}
 
-      {/* Tab Controller: Summary | Scorecard | Match Info */}
-      <div className="w-full">
-        <div className={`mx-auto flex justify-center py-1 ${compactHeader ? '' : 'max-w-7xl px-4 sm:px-8'}`}>
-          <PillNavTabs
-            ariaLabel="Match view"
-            selectedKey={activeTab}
-            onSelectionChange={(key) => setActiveTab(key as typeof activeTab)}
-            items={[
-              { key: 'summary', label: 'Summary', icon: <Trophy /> },
-              { key: 'scorecard', label: 'Scorecard', icon: <ListOrdered /> },
-              { key: 'info', label: 'Match Info', icon: <Info /> },
-            ]}
-            collapse="never"
-            size="sm"
-            surface="none"
-            className="match-view-nav"
-          />
-        </div>
+      <div className={compactHeader ? 'mx-auto max-w-7xl px-3' : 'mx-auto max-w-6xl px-3 sm:px-4'}>
+        <MatchTabs selectedKey={activeTab} onSelectionChange={setActiveTab} />
       </div>
       </div>
 
+      <div
+        role="tabpanel"
+        id={`match-panel-${activeTab}`}
+        aria-labelledby={`match-tab-${activeTab}`}
+        tabIndex={0}
+        className={`focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#073B2D] ${
+          compactHeader ? '' : 'mx-auto max-w-6xl px-3 sm:px-4'
+        }`}
+      >
       {/* Summary Tab */}
       {activeTab === 'summary' ? (
         <div className="mt-3 flex flex-col gap-6">
+          <MatchHighlights
+            result={heroResultText}
+            playerOfTheMatch={potmCardName}
+            tossResult={tossText}
+          />
           {regulationInnings.length > 0 && (
             <section
-              className={`order-3 ${
-                compactHeader ? 'px-3' : '-mx-4 px-4 sm:-mx-6 sm:px-6'
-              }`}
+              className={`order-4 ${compactHeader ? 'px-3' : ''}`}
             >
               <div className="py-2.5">
                 <h2 className="font-display text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -1419,7 +1616,7 @@ export function MatchScorecardView({
                       <div
                         role="group"
                         aria-label="Select innings phase graph"
-                        className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full border border-[#CBD2E0] bg-[#E8EBF3] p-1 dark:border-[#343B49] dark:bg-[#252B33]"
+                        className="flex w-full flex-wrap items-center gap-1 border-b border-[#E1E5E1] dark:border-white/10"
                       >
                         {orderedRegulationInnings.map((inn) => (
                           <button
@@ -1427,10 +1624,10 @@ export function MatchScorecardView({
                             type="button"
                             onClick={() => setPhaseInningsId(inn.id)}
                             aria-pressed={inn.id === phaseInnings?.id}
-                            className={`min-w-[calc(50%-0.25rem)] flex-1 rounded-full px-3 py-1.5 text-center whitespace-nowrap text-[10px] font-semibold transition-colors ${
+                            className={`min-h-9 min-w-[calc(50%-0.25rem)] flex-1 border-b-2 px-3 py-1.5 text-center whitespace-nowrap text-[10px] font-medium transition-colors ${
                               inn.id === phaseInnings?.id
-                                ? 'bg-[#203F91] text-white'
-                                : 'text-[#17315E] hover:bg-white/50 dark:text-[#D1D5D8]'
+                                ? 'border-[#073B2D] text-[#073B2D] dark:border-[#B7D1BF] dark:text-[#D3E5D8]'
+                                : 'border-transparent text-[#78827B] hover:text-[#1B2822] dark:text-[#A9B2AB]'
                             }`}
                           >
                             {toShortTeamCode(inn.batting_team_name)}
@@ -1455,7 +1652,7 @@ export function MatchScorecardView({
                             viewBox="0 0 360 142"
                             role="img"
                             aria-label={`${toShortTeamCode(phaseInnings.batting_team_name)} runs by phase`}
-                            className="h-32 w-full overflow-visible text-[#D8DEE5] dark:text-[#343B49]"
+                            className="h-32 w-full overflow-visible text-[#E1E5E1] dark:text-[#343B49]"
                           >
                             {[34, 73, 112].map((y) => (
                               <line
@@ -1472,7 +1669,7 @@ export function MatchScorecardView({
                             <polyline
                               points={phaseGraphPath}
                               fill="none"
-                              stroke="#203F91"
+                              stroke="#073B2D"
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth="3"
@@ -1483,7 +1680,7 @@ export function MatchScorecardView({
                                   x={x}
                                   y={Math.max(15, y - 10)}
                                   textAnchor="middle"
-                                  className="fill-[#17315E] text-[10px] font-semibold dark:fill-[#E5E7EB]"
+                                  className="fill-[#1B2822] text-[10px] font-semibold dark:fill-[#E5E7EB]"
                                 >
                                   {phase.phaseRuns}
                                 </text>
@@ -1491,7 +1688,7 @@ export function MatchScorecardView({
                                   cx={x}
                                   cy={y}
                                   r="4"
-                                  fill="#203F91"
+                                  fill="#073B2D"
                                   stroke="white"
                                   strokeWidth="2"
                                 />
@@ -1506,7 +1703,7 @@ export function MatchScorecardView({
                               </g>
                             ))}
                           </svg>
-                          <div className="grid grid-cols-3 gap-3 text-center text-[9px] text-[#17315E] dark:text-[#D1D5D8]">
+                          <div className="grid grid-cols-3 gap-3 text-center text-[9px] text-[#1B2822] dark:text-[#D1D5D8]">
                             {selectedPhaseScores.map((phase) => (
                               <div key={phase.label} className="flex justify-center gap-2">
                                 <span>{phase.endScore}</span>
@@ -1527,8 +1724,8 @@ export function MatchScorecardView({
             </section>
           )}
 
-          <section className={`order-2 ${compactHeader ? '' : '-mx-4 sm:-mx-6'}`}>
-            <div className="px-4 py-3">
+          <section className="order-3">
+            <div className={compactHeader ? 'px-4 py-3' : 'py-3'}>
               <h2 className="font-display text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                 Playing XI
               </h2>
@@ -1570,21 +1767,9 @@ export function MatchScorecardView({
                         key: `${inn.id}-bat-${entry.id}`,
                         playerId: entry.player_id,
                         name: resolvePlayerName(entry.player_id, entry.player_name),
+                        type: 'Batting' as const,
                         figure: `${entry.runs}${entry.is_not_out ? '*' : ''} (${entry.balls})`,
                         metric: `SR: ${Number(entry.strike_rate).toFixed(2)}`,
-                        details: [
-                          `${entry.runs} runs from ${entry.balls} balls`,
-                          `${entry.fours} fours · ${entry.sixes} sixes`,
-                          ...(entry.dismissal_text
-                            ? [`Dismissal: ${entry.dismissal_text}`]
-                            : entry.is_not_out
-                            ? ['Not out']
-                            : []),
-                        ],
-                        statGrid: [
-                          { label: '4s', value: entry.fours },
-                          { label: '6s', value: entry.sixes },
-                        ],
                       }));
                     const bowlingPerformers = [...(inn.bowling ?? [])]
                       .filter((entry) => entry.wickets > 0)
@@ -1599,20 +1784,15 @@ export function MatchScorecardView({
                         key: `${inn.id}-bowl-${entry.id}`,
                         playerId: entry.player_id,
                         name: resolvePlayerName(entry.player_id, entry.player_name),
+                        type: 'Bowling' as const,
                         figure: `${entry.wickets}-${entry.runs_conceded} (${hundredMatch ? formatHundredBalls(entry.overs, entry.balls_bowled) : entry.overs})`,
                         metric: `ER: ${Number(entry.economy).toFixed(2)}`,
-                        details: [
-                          `${hundredMatch ? formatHundredBalls(entry.overs, entry.balls_bowled) : `${entry.overs} overs`} · ${entry.maidens} maidens`,
-                          `${entry.wickets} wickets · ${entry.runs_conceded} runs`,
-                          `Economy: ${Number(entry.economy).toFixed(2)}`,
-                        ],
-                        statGrid: [
-                          { label: 'W', value: entry.wickets },
-                          { label: 'R', value: entry.runs_conceded },
-                        ],
                       }));
                     const battingTeam = toShortTeamCode(inn.batting_team_name);
-                    const performers = [...battingPerformers, ...bowlingPerformers];
+                    const performerGroups = [
+                      { type: 'Batting' as const, items: battingPerformers },
+                      { type: 'Bowling' as const, items: bowlingPerformers },
+                    ];
 
                     return (
                       <div key={inn.id} className="min-w-0">
@@ -1621,88 +1801,38 @@ export function MatchScorecardView({
                             {battingTeam} - {formatInningsOrdinal(inn.innings_number)} Inns
                           </span>
                         </div>
-                        {performers.length === 0 ? (
-                          <div className="py-2 text-[9px] text-[#6E6E73] dark:text-[#A1A1AA] sm:py-3 sm:text-xs">
+                        {battingPerformers.length + bowlingPerformers.length === 0 ? (
+                          <div className="py-2 text-xs text-[#78827B] dark:text-[#A9B2AB] sm:py-3">
                             No batting or bowling figures recorded.
                           </div>
                         ) : (
-                          <div className="grid grid-cols-3 gap-1.5 py-2 sm:gap-3 sm:py-3">
-                            {performers.map((performer) => {
-                              const imageSrc =
-                                sanitizeUrl(playerImages[performer.playerId ?? '']?.cardImageUrl) ||
-                                DEFAULT_PLAYER_CARD_IMAGE;
-                              return (
-                                <FlipCard
-                                  key={performer.key}
-                                  ariaLabel={`Flip ${performer.name} performance card`}
-                                  front={
-                                    <div className="relative flex h-full flex-col items-center overflow-hidden p-1.5 text-[#1D1D1F] dark:text-white">
-                                      <div className="absolute inset-x-0 top-0 h-[48%] overflow-hidden bg-[#E9EEF6] dark:bg-[#202833]">
-                                        <img
-                                          src={imageSrc}
-                                          alt=""
-                                          loading="lazy"
-                                          decoding="async"
-                                          referrerPolicy="no-referrer"
-                                          className="h-full w-full object-contain"
-                                        />
-                                      </div>
-                                      <div className="relative z-[1] mt-auto flex h-[52%] w-full flex-col items-center justify-center px-1 text-center">
-                                        <div className="truncate text-[10px] font-semibold sm:text-sm">
-                                          {performer.playerId ? (
-                                            <Link
-                                              to={`/players/${performer.playerId}`}
-                                              onClick={(event) => event.stopPropagation()}
-                                              className="hover:underline"
-                                            >
-                                              {renderPlayerName(performer.playerId, performer.name)}
-                                            </Link>
-                                          ) : (
-                                            renderPlayerName(performer.playerId, performer.name)
-                                          )}
-                                        </div>
-                                        <div className="mt-0.5 truncate text-[8px] text-[#6E6E73] dark:text-[#A1A1AA]">
-                                          {performer.metric}
-                                        </div>
-                                        <div className="mt-0.5 text-[14px] font-bold leading-4 sm:text-lg">
-                                          {performer.figure}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  }
-                                  back={
-                                    <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-[#1D1D1F] dark:text-[#F5F5F7]">
-                                      <div className="w-full min-w-0">
-                                        <div className="truncate text-[10px] font-semibold leading-4 sm:text-xs">
-                                          {performer.name}
-                                        </div>
-                                        <div className="mt-0.5 text-base font-semibold leading-5 text-[#203F91] dark:text-[#8ABEFF]">
-                                          {performer.figure}
-                                        </div>
-                                      </div>
-                                      <div className="flex w-full items-stretch divide-x divide-[#D8DEE5] dark:divide-white/[0.12]">
-                                        {performer.statGrid.map((stat) => (
-                                          <div key={stat.label} className="min-w-0 flex-1 px-0.5 text-center">
-                                            <div className="text-[7px] font-medium uppercase text-[#6E6E73] dark:text-[#A1A1AA] sm:text-[8px]">
-                                              {stat.label}
-                                            </div>
-                                            <div className="mt-0.5 text-[11px] font-semibold leading-4 text-[#1D1D1F] dark:text-[#F5F5F7]">
-                                              {stat.value}
-                                            </div>
-                                          </div>
-                                        ))}
-                                      </div>
-                                      <div className="text-center text-[8px] font-medium text-[#586474] dark:text-[#C7CDD5]">
-                                        {performer.metric}
-                                      </div>
-                                      <div className="text-[8px] font-medium text-[#8A929E]">
-                                        Tap to flip
-                                      </div>
-                                    </div>
-                                  }
-                                />
-                              );
-                            })}
+                          <div className="grid grid-cols-1 gap-4 py-2 sm:grid-cols-2 sm:py-3">
+                            {performerGroups.map(({ type, items }) =>
+                              items.length > 0 ? (
+                                <div key={type} className="min-w-0">
+                                  <h3 className="pb-1 text-xs font-medium text-[#78827B] dark:text-[#A9B2AB]">
+                                    {type}
+                                  </h3>
+                                  {items.map((performer) => (
+                                    <PerformerCard
+                                      key={performer.key}
+                                      playerId={performer.playerId}
+                                      name={performer.name}
+                                      imageUrl={
+                                        performer.playerId
+                                          ? playerImages[performer.playerId]?.cardImageUrl ??
+                                            playerImages[performer.playerId]?.imageUrl ??
+                                            null
+                                          : null
+                                      }
+                                      figure={performer.figure}
+                                      metric={performer.metric}
+                                      type={type}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null
+                            )}
                           </div>
                         )}
                       </div>
@@ -1711,88 +1841,84 @@ export function MatchScorecardView({
               </div>
             )}
           </section>
+          <InningsSummary
+            innings={innings}
+            hundredMatch={hundredMatch}
+            resolvePlayerName={resolvePlayerName}
+          />
         </div>
       ) : activeTab === 'info' ? (
         <div className="space-y-6">
           <section>
-            <dl className="divide-y divide-[#E5E7EB] dark:divide-white/[0.08]">
+            <dl className="divide-y divide-[#E1E5E1] dark:divide-white/[0.08]">
               {infoRows.map((row) => (
-                <div key={row.label} className="flex items-start gap-2.5 py-2.5">
-                  <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#D8DEE5] bg-[#F0F3FA] text-[#203F91] dark:border-[#343B49] dark:bg-[#202A3A] dark:text-[#9AB6FF]">
+                <div key={row.label} className="flex items-start gap-3 py-3">
+                  <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center text-[#073B2D] dark:text-[#B7D1BF]">
                     {row.icon}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <dt className="text-[10px] font-semibold leading-4 text-[#17315E] dark:text-[#E5E7EB]">
+                    <dt className="text-xs leading-4 text-[#78827B] dark:text-[#A9B2AB]">
                       {row.label}
                     </dt>
                     {!row.isPotm && (
-                      <dd className="text-[10px] leading-4 text-[#17315E] dark:text-[#D1D5D8]">
+                      <dd className="text-sm leading-5 text-[#1B2822] dark:text-[#F0F2EF]">
                         {row.value}
                       </dd>
                     )}
                     {row.isPotm && (
-                      <article className="mt-1.5 w-full max-w-[266px] overflow-hidden rounded-xl border border-[#D8DEE5] bg-[#F4F4F6] dark:border-[#343B49] dark:bg-[#181B22]">
-                        <div
-                          className="relative h-[108px] overflow-hidden"
-                          style={{
-                            backgroundColor: potmTeamColor,
-                            backgroundImage:
-                              'repeating-conic-gradient(from 220deg at 50% 100%, rgba(255,255,255,.13) 0deg 9deg, transparent 9deg 24deg)',
+                      <article className="mt-2 flex w-full max-w-lg items-center gap-4 border-y border-[#E1E5E1] py-3 dark:border-white/10">
+                        <img
+                          src={potmImageSrc}
+                          alt=""
+                          aria-hidden="true"
+                          className="h-16 w-16 shrink-0 rounded-full bg-[#E8ECE8] object-cover dark:bg-[#252B27]"
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() => {
+                            if (!usingPotmImagePlaceholder && potmImageUrl) {
+                              setFailedPotmImageUrl(potmImageUrl);
+                            }
                           }}
-                        >
-                          <img
-                            src={potmImageSrc}
-                            alt={potmCardName}
-                            className="absolute bottom-0 left-1/2 h-[132px] max-w-[86%] -translate-x-1/2 object-contain object-bottom"
-                            loading="lazy"
-                            decoding="async"
-                            referrerPolicy="no-referrer"
-                            onError={() => {
-                              if (!usingPotmImagePlaceholder && potmImageUrl) {
-                                setFailedPotmImageUrl(potmImageUrl);
-                              }
-                            }}
-                          />
-                          {potmTeamLogo && (
-                            <img
-                              src={potmTeamLogo}
-                              alt=""
-                              aria-hidden="true"
-                              className="absolute right-2.5 top-2.5 h-7 w-7 object-contain"
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                            />
-                          )}
-                        </div>
-                        <div className="px-3 py-2">
-                          {potmFirstNames && (
-                            <div className="text-xs font-medium leading-4 text-[#17315E] dark:text-[#E5E7EB]">
-                              {potmFirstNames}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            {potmTeamLogo && (
+                              <img
+                                src={potmTeamLogo}
+                                alt=""
+                                aria-hidden="true"
+                                className="h-5 w-5 shrink-0 object-contain"
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                              />
+                            )}
+                            <div className="min-w-0 truncate text-sm font-medium text-[#1B2822] dark:text-[#F0F2EF]">
+                              {playerOfTheMatch?.id ? (
+                                <Link
+                                  to={`/players/${playerOfTheMatch.id}`}
+                                  className="hover:text-[#073B2D] hover:underline dark:hover:text-white"
+                                >
+                                  {potmCardName || row.value}
+                                </Link>
+                              ) : (
+                                potmCardName || row.value
+                              )}
                             </div>
-                          )}
-                          <div className="text-sm font-bold uppercase leading-4 text-[#17315E] dark:text-[#E5E7EB]">
-                            {potmSurname || row.value}
                           </div>
                           {potmPerformance && (
-                            <div className="mt-1.5">
-                              <div className="text-[10px] font-medium leading-3 text-[#17315E] dark:text-[#D1D5D8]">
-                                {potmPerformance.label}
-                              </div>
-                              <div className="flex items-baseline gap-1">
-                                <span className="text-2xl font-bold leading-7 text-[#111827] dark:text-white">
-                                  {potmPerformance.score}
-                                </span>
-                                <span className="text-[10px] font-medium text-[#6B7280] dark:text-[#A1AAB8]">
-                                  {potmPerformance.detail}
-                                </span>
-                              </div>
-                            </div>
+                            <p className="mt-1 text-xs text-[#78827B] dark:text-[#A9B2AB]">
+                              {potmPerformance.label}: {potmPerformance.score}
+                              {potmPerformance.label === 'Runs'
+                                ? ` from ${potmPerformance.detail} balls`
+                                : ` in ${potmPerformance.detail}`}
+                            </p>
                           )}
-                        </div>
-                        <div className="bg-[#17315E] px-3 py-1 text-[10px] font-semibold text-white">
-                          {potmFooterLabel && `${potmFooterLabel} · `}
-                          {homeShort} vs {awayShort}
+                          <p className="mt-1 text-[11px] text-[#78827B] dark:text-[#A9B2AB]">
+                            {potmFooterLabel && `${potmFooterLabel} · `}
+                            {homeShort} vs {awayShort}
+                          </p>
                         </div>
                       </article>
                     )}
@@ -1810,8 +1936,8 @@ export function MatchScorecardView({
           />
         </div>
       ) : !activeInnings ? (
-        <div className="apple-card rounded-2xl bg-white dark:bg-[#1C1C21] p-8 text-center space-y-3">
-          <div className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
+        <div className="space-y-3 border-y border-[#E1E5E1] bg-white/70 p-8 text-center dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="text-sm text-[#78827B] dark:text-[#A9B2AB]">
             No detailed innings records stored for this match yet.
           </div>
           {onEditScorecard && (
@@ -1830,39 +1956,27 @@ export function MatchScorecardView({
           className={
             compactHeader
               ? 'rounded-2xl bg-white dark:bg-[#1C1C21]'
-              : 'relative left-1/2 w-screen -translate-x-1/2 bg-white dark:bg-[#080D10]'
+              : 'bg-transparent dark:bg-transparent'
           }
         >
         <div
           className={
             compactHeader
               ? 'space-y-4 p-3 text-[#1D1D1F] dark:p-4 dark:text-[#D1D5D8] sm:p-5'
-              : 'mx-auto max-w-6xl space-y-2 px-4 pb-2 pt-3 text-[#1D1D1F] dark:text-[#D1D5D8] sm:px-6'
+              : 'space-y-2 px-0 pb-2 pt-3 text-[#1D1D1F] dark:text-[#D1D5D8]'
           }
         >
           {/* Team and innings score switcher */}
           <div className="w-full">
-            <PillNavTabs
-              ariaLabel="Select innings scorecard"
-              selectedKey={activeInnings.id}
-              onSelectionChange={(key) =>
-                setActiveInningsIdx(innings.findIndex((inn) => inn.id === key))
+            <InningsSelector
+              innings={innings}
+              match={match}
+              selectedInningsId={activeInnings.id}
+              homeShort={homeShort}
+              awayShort={awayShort}
+              onChange={(inningsId) =>
+                setActiveInningsIdx(innings.findIndex((inn) => inn.id === inningsId))
               }
-              items={innings.map((inn) => {
-                const code = teamNamesMatch(inn.batting_team_name, match.home_team_name)
-                  ? homeShort
-                  : teamNamesMatch(inn.batting_team_name, match.away_team_name)
-                    ? awayShort
-                    : toShortTeamCode(inn.batting_team_name);
-                return {
-                  key: inn.id,
-                  label: inn.super_over ? `SO ${code}` : `1st ${code}`,
-                };
-              })}
-              collapse="never"
-              size="sm"
-              surface="none"
-              className="innings-nav"
             />
           </div>
 
@@ -1926,24 +2040,23 @@ export function MatchScorecardView({
             <>
               {/* Batting Table */}
               <section
-                className={`overflow-hidden rounded-xl border border-[#D8DEE5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-[#1D2830] dark:bg-[#080D10] ${
+                className={`overflow-hidden border-y border-[#E1E5E1] bg-transparent dark:border-white/10 dark:bg-transparent ${
                   compactHeader ? '-mx-1 sm:mx-0' : '-mx-1 sm:mx-0'
                 }`}
               >
-                <div className="w-full overflow-x-auto">
-                  <table className="w-full min-w-[680px] table-fixed text-left text-[11px]">
+                <div className="w-full">
+                  <table className="w-full table-fixed text-left text-[11px] tabular-nums">
                     <colgroup>
-                      <col className="w-[32%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[8%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[3%]" />
+                      <col className="w-[42%]" />
+                      <col className="w-[9%]" />
+                      <col className="w-[9%]" />
+                      <col className="w-[9%]" />
+                      <col className="w-[9%]" />
+                      <col className="w-[22%]" />
                     </colgroup>
                     <thead>
-                      <tr className="border-b border-[#D8DEE5] bg-[#F8F8F8] text-[#0F172A] dark:border-[#1D2830] dark:bg-[#10151D] dark:text-[#D1D5D8]">
-                        <th className="sticky left-0 z-10 bg-[#F8F8F8] py-2 px-2 font-semibold sm:px-3 dark:bg-[#10151D]">
+                      <tr className="border-b border-[#E1E5E1] bg-[#F0F2EF] text-[#526158] dark:border-white/10 dark:bg-[#10151D] dark:text-[#D1D5D8]">
+                        <th className="bg-[#F0F2EF] py-2 px-2 font-semibold sm:px-3 dark:bg-[#10151D]">
                           Batting
                         </th>
                         <th className="py-2 px-1 text-right font-medium">R</th>
@@ -1951,10 +2064,9 @@ export function MatchScorecardView({
                         <th className="py-2 px-1 text-right font-medium">4s</th>
                         <th className="py-2 px-1 text-right font-medium">6s</th>
                         <th className="py-2 px-1 text-right font-medium">SR</th>
-                        <th aria-hidden="true" />
                       </tr>
                     </thead>
-                    <tbody className="bg-white text-[#17315E] dark:bg-[#080D10] dark:text-[#D1D5D8]">
+                    <tbody className="text-[#1B2822] dark:text-[#D1D5D8]">
                       {(activeInnings.batting ?? [])
                         .map((b) => {
                           if (b.did_not_bat) {
@@ -1963,21 +2075,23 @@ export function MatchScorecardView({
                                 key={b.id}
                                 className="border-b border-[#E5E7EB] text-[#65748B] dark:border-[#1D2830] dark:text-[#8B98AA]"
                               >
-                                <td className="sticky left-0 z-[1] min-w-0 bg-white px-2 py-2 sm:px-3 dark:bg-[#080D10]">
+                                <td className="min-w-0 px-2 py-2 sm:px-3">
                                   <div className="flex min-w-0 items-center gap-2">
                                     {b.player_id && (
+                                      <span className="hidden sm:block">
                                       <ScorecardPlayerImage
                                         image={playerImages[b.player_id]}
                                         bare
                                         size="sm"
                                       />
+                                      </span>
                                     )}
                                     <span className="truncate font-medium text-[11px]">
                                       {renderPlayerName(b.player_id, b.player_name)}
                                     </span>
                                   </div>
                                 </td>
-                                <td colSpan={6} />
+                                <td colSpan={5} />
                               </tr>
                             );
                           }
@@ -1985,19 +2099,21 @@ export function MatchScorecardView({
                           return (
                             <tr
                               key={b.id}
-                              className="border-b border-[#E6E9ED] hover:bg-[#F7F9FA] dark:border-[#1D2830] dark:hover:bg-white/[0.025]"
+                              className="border-b border-[#E1E5E1] hover:bg-[#F5F6F3] dark:border-white/10 dark:hover:bg-white/[0.025]"
                             >
-                            <td className="sticky left-0 z-[1] min-w-0 bg-white px-2 py-0 sm:px-3 dark:bg-[#080D10]">
+                            <td className="min-w-0 px-2 py-0 sm:px-3">
                               <div className="flex min-w-0 items-center gap-2">
                                 {b.player_id && (
+                                  <span className="hidden sm:block">
                                   <ScorecardPlayerImage
                                     image={playerImages[b.player_id]}
                                     bare
                                     size="sm"
                                   />
+                                  </span>
                                 )}
                                 <div className="min-w-0 flex-1 py-2">
-                                  <div className="truncate font-semibold text-[11px] leading-4 text-[#17315E] dark:text-[#E5E7EB]">
+                                  <div className="truncate font-semibold text-[11px] leading-4 text-[#1B2822] dark:text-[#E5E7EB]">
                                     {b.player_id ? (
                                       <Link to={`/players/${b.player_id}`} className="hover:underline">
                                         {renderPlayerName(b.player_id, b.player_name)}
@@ -2038,26 +2154,25 @@ export function MatchScorecardView({
                             <td className="py-3 px-1 text-right align-middle">
                               {Number(b.strike_rate).toFixed(2)}
                             </td>
-                            <td aria-hidden="true" />
                           </tr>
                           );
                         })}
 
                       {activeInnings.extras && (
-                        <tr className="border-b border-[#DCE3EE] bg-[#EEF2FF] text-[#17315E] dark:border-b-[#1D2830] dark:bg-[#14213A] dark:text-[#E5E7EB]">
-                          <td className="sticky left-0 z-[1] bg-[#EEF2FF] py-2 px-2 font-semibold sm:px-3 dark:bg-[#14213A]">Extras</td>
+                        <tr className="border-b border-[#E1E5E1] bg-[#F0F2EF] text-[#1B2822] dark:border-b-white/10 dark:bg-[#14213A] dark:text-[#E5E7EB]">
+                          <td className="bg-[#F0F2EF] py-2 px-2 font-semibold sm:px-3 dark:bg-[#14213A]">Extras</td>
                           <td className="py-2 px-1 text-right font-semibold">
                             {activeInnings.extras.total_extras}
                           </td>
-                          <td colSpan={5} className="py-2 px-2 text-[10px] text-[#64748B] dark:text-[#A1AAB8] sm:px-3">
+                          <td colSpan={4} className="py-2 px-2 text-[10px] text-[#64748B] dark:text-[#A1AAB8] sm:px-3">
                             b: {activeInnings.extras.byes}, lb: {activeInnings.extras.leg_byes}, wd: {activeInnings.extras.wides}, nb: {activeInnings.extras.no_balls}
                           </td>
                         </tr>
                       )}
 
-                      <tr className="bg-[#17316E] font-semibold text-white">
-                        <td className="sticky left-0 z-[1] bg-[#17316E] py-2.5 px-2 sm:px-3">Total</td>
-                        <td colSpan={6} className="py-2.5 px-2 text-left sm:px-3">
+                      <tr className="bg-[#073B2D] font-semibold text-white">
+                        <td className="bg-[#073B2D] py-2.5 px-2 sm:px-3">Total</td>
+                        <td colSpan={5} className="py-2.5 px-2 text-left sm:px-3">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span className="font-bold">
                               {activeInnings.total_runs}/{activeInnings.total_wickets}
@@ -2080,27 +2195,26 @@ export function MatchScorecardView({
 
               {/* Bowling Table */}
               <section
-                className={`overflow-hidden rounded-xl border border-[#D8DEE5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-[#1D2830] dark:bg-[#080D10] ${
+                className={`overflow-hidden border-y border-[#E1E5E1] bg-transparent dark:border-white/10 dark:bg-transparent ${
                   compactHeader ? '-mx-1 sm:mx-0' : '-mx-1 sm:mx-0'
                 }`}
               >
-                <div className="w-full overflow-x-auto">
-                  <table className="w-full min-w-[720px] table-fixed text-left text-[11px]">
+                <div className="w-full">
+                  <table className="w-full table-fixed text-left text-[11px] tabular-nums">
                     <colgroup>
-                      <col className="w-[22%]" />
-                      <col className="w-[10%]" />
+                      <col className="w-[36%]" />
+                      <col className="w-[8%]" />
                       <col className="w-[6%]" />
-                      <col className="w-[7%]" />
+                      <col className="w-[9%]" />
                       <col className="w-[7%]" />
                       <col className="w-[12%]" />
                       <col className="w-[7%]" />
-                      <col className="w-[6%]" />
-                      <col className="w-[6%]" />
-                      <col className="w-[3%]" />
+                      <col className="w-[7%]" />
+                      <col className="w-[8%]" />
                     </colgroup>
                     <thead>
-                      <tr className="border-b border-[#D8DEE5] bg-[#F8F8F8] text-[#0F172A] dark:border-[#1D2830] dark:bg-[#10151D] dark:text-[#D1D5D8]">
-                        <th className="sticky left-0 z-10 bg-[#F8F8F8] py-2 px-2 font-semibold sm:px-3 dark:bg-[#10151D]">Bowler</th>
+                      <tr className="border-b border-[#E1E5E1] bg-[#F0F2EF] text-[#526158] dark:border-white/10 dark:bg-[#10151D] dark:text-[#D1D5D8]">
+                        <th className="bg-[#F0F2EF] py-2 px-2 font-semibold sm:px-3 dark:bg-[#10151D]">Bowler</th>
                         <th className="py-2 px-1 text-right font-medium">
                           {hundredMatch ? 'Balls' : 'O'}
                         </th>
@@ -2111,34 +2225,35 @@ export function MatchScorecardView({
                         <th className="py-2 px-1 text-right font-medium">0s</th>
                         <th className="py-2 px-1 text-right font-medium">WD</th>
                         <th className="py-2 px-1 text-right font-medium">NB</th>
-                        <th aria-hidden="true" />
                       </tr>
                     </thead>
-                    <tbody className="text-[#17315E] dark:text-[#D1D5D8]">
+                    <tbody className="text-[#1B2822] dark:text-[#D1D5D8]">
                       {(activeInnings.bowling ?? []).map((bw) => (
                         <tr
                           key={bw.id}
-                          className="border-b border-[#E6E9ED] last:border-0 hover:bg-[#F7F9FA] dark:border-[#1D2830] dark:hover:bg-white/[0.025]"
+                          className="border-b border-[#E1E5E1] last:border-0 hover:bg-[#F5F6F3] dark:border-white/10 dark:hover:bg-white/[0.025]"
                         >
-                          <td className="sticky left-0 z-[1] min-w-0 bg-white px-2 py-0 sm:px-3 dark:bg-[#080D10]">
+                          <td className="min-w-0 px-2 py-0 sm:px-3">
                             <div className="flex items-center gap-2">
                               {bw.player_id && (
+                                <span className="hidden sm:block">
                                 <ScorecardPlayerImage
                                   image={playerImages[bw.player_id]}
                                   bare
                                   size="sm"
                                 />
+                                </span>
                               )}
                               <div className="min-w-0 flex-1 py-2">
                                 {bw.player_id ? (
                                   <Link
                                     to={`/players/${bw.player_id}`}
-                                    className="block truncate font-semibold text-[11px] leading-4 text-[#17315E] hover:underline dark:text-[#E5E7EB]"
+                                    className="block truncate font-semibold text-[11px] leading-4 text-[#1B2822] hover:underline dark:text-[#E5E7EB]"
                                   >
                                     {renderPlayerName(bw.player_id, bw.player_name)}
                                   </Link>
                                 ) : (
-                                  <div className="truncate font-semibold text-[11px] leading-4 text-[#17315E] dark:text-[#E5E7EB]">
+                                  <div className="truncate font-semibold text-[11px] leading-4 text-[#1B2822] dark:text-[#E5E7EB]">
                                     {renderPlayerName(bw.player_id, bw.player_name)}
                                   </div>
                                 )}
@@ -2185,7 +2300,6 @@ export function MatchScorecardView({
                           >
                             {bw.no_balls}
                           </td>
-                          <td aria-hidden="true" />
                         </tr>
                       ))}
                     </tbody>
@@ -2196,7 +2310,7 @@ export function MatchScorecardView({
               {/* Fall of Wickets */}
               <div className="grid grid-cols-1 gap-4">
                 {/* Fall of Wickets */}
-                <section className="overflow-hidden rounded-md border border-[#D8DEE5] bg-white shadow-sm dark:border-white/[0.1] dark:bg-[#1C1C21] dark:shadow-black/20">
+                <section className="overflow-hidden border-y border-[#E1E5E1] bg-transparent dark:border-white/10 dark:bg-transparent">
                   <h3 className="bg-[#E9EDF1] dark:bg-[#252B33] px-3 py-2.5 text-sm font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     Fall of Wickets
                   </h3>
@@ -2205,16 +2319,16 @@ export function MatchScorecardView({
                       No fall-of-wickets timeline recorded.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full table-fixed text-left text-[10px]">
+                    <div className="w-full">
+                      <table className="w-full table-fixed text-left text-[10px] tabular-nums">
                         <colgroup>
                           <col className="w-[12%]" />
                           <col className="w-[16%]" />
                           <col className="w-[42%]" />
                           <col className="w-[30%]" />
                         </colgroup>
-                        <thead className="bg-[#F8F8F8] text-[#0F172A] dark:bg-[#10151D] dark:text-[#D1D5D8]">
-                          <tr className="border-b border-[#D8DEE5] dark:border-white/[0.1]">
+                        <thead className="bg-[#F0F2EF] text-[#526158] dark:bg-[#10151D] dark:text-[#D1D5D8]">
+                          <tr className="border-b border-[#E1E5E1] dark:border-white/[0.1]">
                             <th className="py-2 px-2 font-semibold sm:px-3">Wkt</th>
                             <th className="py-2 px-2 text-right font-medium sm:px-3">Score</th>
                             <th className="py-2 px-2 font-semibold sm:px-3">Batter</th>
@@ -2223,9 +2337,9 @@ export function MatchScorecardView({
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="text-[#17315E] dark:text-[#D1D5D8]">
+                        <tbody className="text-[#1B2822] dark:text-[#D1D5D8]">
                           {(activeInnings.fall_of_wickets ?? []).map((f) => (
-                            <tr key={f.id} className="border-b border-[#E6E9ED] last:border-0 dark:border-white/[0.08]">
+                            <tr key={f.id} className="border-b border-[#E1E5E1] last:border-0 dark:border-white/[0.08]">
                               <td className="py-2 px-2 sm:px-3">{f.wicket_number}</td>
                               <td className="py-2 px-2 text-right sm:px-3">{f.score}</td>
                               <td className="py-2 px-2 font-semibold sm:px-3">
@@ -2250,7 +2364,7 @@ export function MatchScorecardView({
                 <div
                   role="group"
                   aria-label="Select partnership innings"
-                  className="mx-auto flex w-full max-w-[440px] rounded-full bg-[#E8EBF3] p-1 dark:bg-[#252B33]"
+                  className="mx-auto flex w-full max-w-[440px] border-b border-[#E1E5E1] dark:border-white/10"
                 >
                   {innings.map((inn, idx) => {
                     const code = teamNamesMatch(inn.batting_team_name, match.home_team_name)
@@ -2265,10 +2379,10 @@ export function MatchScorecardView({
                         type="button"
                         onClick={() => setPartnershipInningsIdx(idx)}
                         aria-pressed={idx === partnershipInningsIdx}
-                        className={`min-w-0 flex-1 rounded-full px-3 py-1.5 text-[10px] font-semibold transition-colors ${
+                        className={`min-h-9 min-w-0 flex-1 border-b-2 px-3 py-1.5 text-[10px] font-medium transition-colors ${
                           idx === partnershipInningsIdx
-                            ? 'bg-[#203F91] text-white'
-                            : 'text-[#17315E] hover:bg-white/50 dark:text-[#D1D5D8]'
+                            ? 'border-[#073B2D] text-[#073B2D] dark:border-[#B7D1BF] dark:text-[#D3E5D8]'
+                            : 'border-transparent text-[#78827B] hover:text-[#1B2822] dark:text-[#A9B2AB]'
                         }`}
                       >
                         {inn.super_over ? `SO ${code}` : `${code} Inns`}
@@ -2277,7 +2391,7 @@ export function MatchScorecardView({
                   })}
                 </div>
                 {(partnershipInnings?.partnerships ?? []).length === 0 ? (
-                  <div className="rounded-md bg-[#F7F7F8] px-3 py-3 text-[10px] text-[#586474] dark:bg-[#151A20] dark:text-[#A1A1AA]">
+                  <div className="border-y border-[#E1E5E1] px-3 py-3 text-xs text-[#78827B] dark:border-white/10 dark:text-[#A9B2AB]">
                     No partnership data recorded.
                   </div>
                 ) : (
@@ -2296,10 +2410,10 @@ export function MatchScorecardView({
                       return (
                         <div
                           key={p.id}
-                          className="grid min-h-[50px] grid-cols-[minmax(0,1fr)_minmax(76px,0.9fr)_minmax(0,1fr)] items-center gap-2 rounded-md bg-[#F7F7F8] px-2.5 py-1.5 text-[10px] dark:bg-[#151A20] sm:grid-cols-[minmax(0,1fr)_minmax(120px,0.9fr)_minmax(0,1fr)]"
+                          className="grid min-h-[50px] grid-cols-[minmax(0,1fr)_minmax(76px,0.9fr)_minmax(0,1fr)] items-center gap-2 border-b border-[#E1E5E1] px-2.5 py-1.5 text-[10px] dark:border-white/10 sm:grid-cols-[minmax(0,1fr)_minmax(120px,0.9fr)_minmax(0,1fr)]"
                         >
                           <div className="min-w-0">
-                            <div className="truncate font-semibold text-[#17315E] dark:text-[#E5E7EB]">
+                            <div className="truncate font-semibold text-[#1B2822] dark:text-[#E5E7EB]">
                               {p.batter1_player_id ? (
                                 <Link
                                   to={`/players/${p.batter1_player_id}`}
@@ -2311,13 +2425,13 @@ export function MatchScorecardView({
                                 renderPlayerName(p.batter1_player_id, p.batter1_name)
                               )}
                             </div>
-                            <div className="mt-1 text-[#17315E] dark:text-[#D1D5D8]">
+                            <div className="mt-1 text-[#1B2822] dark:text-[#D1D5D8]">
                               {batter1Runs}
                             </div>
                           </div>
 
                           <div className="flex min-w-0 flex-col items-center gap-1.5">
-                            <div className="whitespace-nowrap font-semibold text-[#17315E] dark:text-[#E5E7EB]">
+                            <div className="whitespace-nowrap font-semibold text-[#1B2822] dark:text-[#E5E7EB]">
                               {p.runs} <span className="font-normal">({p.balls})</span>
                             </div>
                             {partnershipWidth > 0 && batterRuns > 0 && (
@@ -2329,13 +2443,13 @@ export function MatchScorecardView({
                               >
                                 {batter1Runs > 0 && (
                                   <span
-                                    className="h-full border-r-2 border-[#F5A623] bg-[#1461FF]"
+                                    className="h-full border-r-2 border-white bg-[#073B2D]"
                                     style={{ width: `${batter1Share}%` }}
                                   />
                                 )}
                                 {batter2Runs > 0 && (
                                   <span
-                                    className="h-full bg-[#8BB0FF]"
+                                    className="h-full bg-[#AFC7B5]"
                                     style={{ width: `${100 - batter1Share}%` }}
                                   />
                                 )}
@@ -2344,7 +2458,7 @@ export function MatchScorecardView({
                           </div>
 
                           <div className="min-w-0 text-right">
-                            <div className="truncate font-semibold text-[#17315E] dark:text-[#E5E7EB]">
+                            <div className="truncate font-semibold text-[#1B2822] dark:text-[#E5E7EB]">
                               {p.batter2_player_id ? (
                                 <Link
                                   to={`/players/${p.batter2_player_id}`}
@@ -2356,7 +2470,7 @@ export function MatchScorecardView({
                                 renderPlayerName(p.batter2_player_id, p.batter2_name)
                               )}
                             </div>
-                            <div className="mt-1 text-[#17315E] dark:text-[#D1D5D8]">
+                            <div className="mt-1 text-[#1B2822] dark:text-[#D1D5D8]">
                               {batter2Runs}
                             </div>
                           </div>
@@ -2385,6 +2499,7 @@ export function MatchScorecardView({
         </div>
         </div>
       )}
+    </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Moon, Settings, Sun } from 'lucide-react';
+import { ChartNoAxesColumn, Home, Moon, Search, Settings, Sun, Trophy, UsersRound } from 'lucide-react';
 import type { ElementType, SVGProps } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import './mobile-action-navbar.css';
@@ -10,20 +10,6 @@ function Receipt01(props: SVGProps<SVGSVGElement>) {
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" {...props}>
       <path
         d="M7 8h6m-6 4h6m-6 4h3m7-5v8a2 2 0 0 0 2 2m-2-10V4.971c0-.442 0-.663-.04-.821a1.3 1.3 0 0 0-1.46-.963c-.162.025-.365.112-.771.286a6 6 0 0 1-.491.199 3 3 0 0 1-1.511.095 6 6 0 0 1-.512-.134l-.896-.256c-.49-.14-.736-.21-.986-.238a3 3 0 0 0-.666 0c-.25.028-.495.098-.986.238l-.896.256c-.256.073-.384.11-.512.135a3 3 0 0 1-1.51-.096 6 6 0 0 1-.492-.199c-.406-.174-.61-.26-.77-.286a1.3 1.3 0 0 0-1.46.963C3 4.308 3 4.529 3 4.97V15.4c0 1.96 0 2.94.381 3.688a3.5 3.5 0 0 0 1.53 1.53C5.66 21 6.64 21 8.6 21H19m-2-10h2.4c.56 0 .84 0 1.054.11a1 1 0 0 1 .437.436C21 11.76 21 12.04 21 12.6V19a2 2 0 0 1-2 2"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-      />
-    </svg>
-  );
-}
-
-function HomeDefault(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" {...props}>
-      <path
-        d="M3 12.759c0-1.017 0-1.526.119-2.002a4 4 0 0 1 .513-1.19c.265-.414.634-.763 1.374-1.461l2.6-2.456c1.546-1.46 2.32-2.19 3.201-2.466a4 4 0 0 1 2.386 0c.882.275 1.655 1.006 3.201 2.466l2.6 2.456c.74.698 1.11 1.047 1.374 1.46a4 4 0 0 1 .513 1.191c.119.476.119.985.119 2.002v3.574c0 1.085 0 1.628-.12 2.073a3.5 3.5 0 0 1-2.474 2.475c-.445.119-.988.119-2.073.119-.31 0-.465 0-.592-.034a1 1 0 0 1-.707-.707C15 20.132 15 19.977 15 19.667V17c0-.465 0-.697-.03-.891a2.5 2.5 0 0 0-2.079-2.078C12.697 14 12.464 14 12 14s-.697 0-.891.03a2.5 2.5 0 0 0-2.079 2.08C9 16.303 9 16.535 9 17v2.667c0 .31 0 .465-.034.592a1 1 0 0 1-.707.707C8.132 21 7.977 21 7.667 21c-1.085 0-1.628 0-2.073-.12a3.5 3.5 0 0 1-2.475-2.474C3 17.96 3 17.418 3 16.333z"
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -95,10 +81,11 @@ export type MobileActionNavbarProps = {
 };
 
 const tabs = [
-  { label: 'Home', to: '/', icon: HomeDefault },
-  { label: 'Leagues', to: '/leagues', icon: Receipt01 },
-  { label: 'Teams', to: '/teams', icon: PlaylistDefault },
-  { label: 'Players', to: '/players', icon: UserRectangle },
+  { label: 'Home', to: '/', icon: Home },
+  { label: 'Statistics', to: '/#archive-overview-heading', icon: ChartNoAxesColumn },
+  { label: 'Competitions', to: '/leagues', icon: Trophy },
+  { label: 'Players', to: '/players', icon: UsersRound },
+  { label: 'Search', to: '/search', icon: Search },
 ];
 
 const defaultActions: QuickAction[] = [
@@ -118,6 +105,13 @@ export function MobileActionNavbar({ onAction, actions = defaultActions }: Mobil
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
   const rootRef = useRef<HTMLDivElement>(null);
+  const activeTabIndex = tabs.findIndex((tab) => (
+    tab.to === '/'
+      ? location.pathname === '/'
+      : tab.to.startsWith('/#')
+        ? location.pathname === '/' && location.hash === tab.to.slice(1)
+        : location.pathname === tab.to || location.pathname.startsWith(`${tab.to}/`)
+  ));
 
   useEffect(() => {
     if (!open) return;
@@ -129,6 +123,14 @@ export function MobileActionNavbar({ onAction, actions = defaultActions }: Mobil
   }, [open]);
 
   useEffect(() => setOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, location.pathname]);
 
   const chooseAction = (action: QuickAction) => {
     setSelected(action.label);
@@ -172,16 +174,16 @@ export function MobileActionNavbar({ onAction, actions = defaultActions }: Mobil
         <nav className="mobile-action-dock" aria-label="Primary navigation">
           <span
             className="mobile-action-active"
-            style={{ '--active-index': Math.max(0, tabs.findIndex((tab) => tab.to === location.pathname)) } as React.CSSProperties}
+            style={{ '--active-index': Math.max(0, activeTabIndex), opacity: activeTabIndex >= 0 ? 1 : 0 } as React.CSSProperties}
             aria-hidden="true"
           />
-          {tabs.map(({ label, to, icon: Icon }) => (
+          {tabs.map(({ label, to, icon: Icon }, index) => (
             <button
               key={label}
               type="button"
-              className={`mobile-action-tab${location.pathname === to ? ' is-current' : ''}`}
+              className={`mobile-action-tab${activeTabIndex === index ? ' is-current' : ''}`}
               aria-label={label}
-              aria-current={location.pathname === to ? 'page' : undefined}
+              aria-current={activeTabIndex === index ? 'page' : undefined}
               onClick={() => { setOpen(false); navigate(to); }}
             >
               <Icon aria-hidden="true" />

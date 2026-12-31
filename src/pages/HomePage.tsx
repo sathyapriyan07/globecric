@@ -81,19 +81,16 @@ function TeamIdentity({ match, side }: { match: CricketMatch; side: 'home' | 'aw
   const color = getTeamColor(match, side);
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div
-        className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border"
-        style={{ backgroundColor: `${color}12` }}
-      >
+    <div className={`flex min-w-0 flex-1 items-center gap-2 ${side === 'away' ? 'flex-row-reverse' : ''}`}>
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden">
         {logo ? (
-          <img src={logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-7 w-7 object-contain" />
+          <img src={logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-9 w-9 object-contain" />
         ) : (
           <span className="text-[11px] font-medium" style={{ color }}>{code.slice(0, 3)}</span>
         )}
       </div>
-      <div className="min-w-0">
-        <div className="truncate text-sm font-medium text-foreground">{code}</div>
+      <div className={`min-w-0 flex-1 ${side === 'away' ? 'text-right' : ''}`}>
+        <div className="truncate text-xs font-medium text-foreground">{code}</div>
       </div>
     </div>
   );
@@ -124,43 +121,43 @@ function MatchCard({ match }: { match: CricketMatch }) {
       aria-label={`Open scorecard: ${getTeamName(match, 'home')} versus ${getTeamName(match, 'away')}`}
       className="grid gap-3 py-4 text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa] sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1.8fr)_minmax(180px,1fr)] sm:items-center sm:gap-5 sm:py-5"
     >
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="truncate text-xs text-muted-foreground">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="min-w-0 truncate text-[11px] text-muted-foreground">
           <span className="font-medium text-foreground">{competition}</span>
           <span className="mx-2">·</span>{formatMatchDate(match.match_date)}
           <span className="mx-2">·</span>{match.format}
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
           {match.status === 'Live' && <span className="h-1.5 w-1.5 rounded-full bg-[#b44b39]" aria-hidden="true" />}
           {statusLabel}
         </span>
       </div>
 
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] items-center gap-2">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <TeamIdentity match={match} side="home" />
-            <span className={`shrink-0 font-display text-lg font-semibold ${winningSide === 'home' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
+          <TeamIdentity match={match} side="home" />
+          <div className="text-center">
+            <span className={`block whitespace-nowrap font-display text-base font-semibold ${winningSide === 'home' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
               {homeInnings ? `${homeInnings.total_runs}/${homeInnings.total_wickets}` : '—'}
             </span>
+            <span className="mt-1 block whitespace-nowrap text-[10px] text-muted-foreground">{homeInnings ? `${homeInnings.overs} overs` : 'Overs unavailable'}</span>
           </div>
-          <div className="mt-1 text-right text-[11px] text-muted-foreground">{homeInnings ? `${homeInnings.overs} overs` : 'Overs unavailable'}</div>
         </div>
-        <span className="text-center text-xs font-medium text-muted-foreground">v</span>
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <TeamIdentity match={match} side="away" />
-            <span className={`shrink-0 font-display text-lg font-semibold ${winningSide === 'away' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
+        <span className="text-center text-[11px] font-medium text-muted-foreground">v</span>
+        <div className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-center gap-2">
+          <div className="text-center">
+            <span className={`block whitespace-nowrap font-display text-base font-semibold ${winningSide === 'away' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
               {awayInnings ? `${awayInnings.total_runs}/${awayInnings.total_wickets}` : '—'}
             </span>
+            <span className="mt-1 block whitespace-nowrap text-[10px] text-muted-foreground">{awayInnings ? `${awayInnings.overs} overs` : 'Overs unavailable'}</span>
           </div>
-          <div className="mt-1 text-right text-[11px] text-muted-foreground">{awayInnings ? `${awayInnings.overs} overs` : 'Overs unavailable'}</div>
+          <TeamIdentity match={match} side="away" />
         </div>
       </div>
 
       <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-end">
-        <span className="min-w-0 truncate text-sm text-muted-foreground">{result}</span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#1769aa] dark:text-[#8ec4f2]">
+        <span className="min-w-0 truncate text-[13px] text-muted-foreground">{result}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#1769aa] dark:text-[#8ec4f2]">
           {match.status === 'Completed' || match.status === 'Abandoned' ? 'Scorecard' : 'Details'}
           <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
         </span>

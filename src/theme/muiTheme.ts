@@ -2,6 +2,8 @@ import { createTheme } from '@mui/material/styles';
 
 export function createGlobeCricTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
+  const appFontFamily =
+    '"Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif';
 
   return createTheme({
     palette: {
@@ -30,32 +32,32 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
       },
     },
     typography: {
-      fontFamily: '"Inter Variable", Inter, sans-serif',
+      fontFamily: appFontFamily,
       fontWeightRegular: 400,
       fontWeightMedium: 500,
       fontWeightBold: 600,
       h1: {
-        fontFamily: '"Manrope Variable", Manrope, sans-serif',
+        fontFamily: appFontFamily,
         fontWeight: 600,
       },
       h2: {
-        fontFamily: '"Manrope Variable", Manrope, sans-serif',
+        fontFamily: appFontFamily,
         fontWeight: 600,
       },
       h3: {
-        fontFamily: '"Manrope Variable", Manrope, sans-serif',
+        fontFamily: appFontFamily,
         fontWeight: 600,
       },
       h4: {
-        fontFamily: '"Manrope Variable", Manrope, sans-serif',
+        fontFamily: appFontFamily,
         fontWeight: 600,
       },
       h5: {
-        fontFamily: '"Manrope Variable", Manrope, sans-serif',
+        fontFamily: appFontFamily,
         fontWeight: 600,
       },
       h6: {
-        fontFamily: '"Manrope Variable", Manrope, sans-serif',
+        fontFamily: appFontFamily,
         fontWeight: 600,
       },
       button: {
@@ -72,7 +74,7 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
           body: {
             backgroundColor: isDark ? '#101412' : '#F5F6F3',
             color: isDark ? '#F0F2EF' : '#1B2822',
-            fontFamily: '"Inter Variable", Inter, sans-serif',
+            fontFamily: appFontFamily,
           },
           '::selection': {
             backgroundColor: isDark ? 'rgba(117, 169, 140, 0.32)' : 'rgba(7, 59, 45, 0.18)',
@@ -92,50 +94,50 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
             '&:hover': {
               boxShadow: 'none',
             },
-            MuiTypography: {
-              styleOverrides: {
-                overline: {
-                  fontSize: 12,
-                  fontWeight: 500,
-                  letterSpacing: 0,
-                  textTransform: 'none',
-                },
-                MuiTabs: {
-                  styleOverrides: {
-                    root: {
-                      minHeight: 40,
-                    },
-                    indicator: {
-                      height: 2,
-                    },
-                  },
-                },
-                MuiTab: {
-                  styleOverrides: {
-                    root: {
-                      minHeight: 40,
-                      minWidth: 64,
-                      paddingInline: 12,
-                      fontSize: 13,
-                      fontWeight: 500,
-                      textTransform: 'none',
-                    },
-                  },
-                },
-                MuiTableCell: {
-                  styleOverrides: {
-                    root: {
-                      borderBottomColor: isDark ? 'rgba(225, 233, 226, 0.12)' : '#E1E5E1',
-                      fontVariantNumeric: 'tabular-nums',
-                    },
-                    head: {
-                      color: isDark ? '#A9B2AB' : '#78827B',
-                      fontWeight: 500,
-                    },
-                  },
-                },
-              },
-            },
+          },
+        },
+      },
+      MuiTypography: {
+        styleOverrides: {
+          overline: {
+            fontSize: 12,
+            fontWeight: 500,
+            letterSpacing: 0,
+            textTransform: 'none',
+          },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          root: {
+            minHeight: 40,
+          },
+          indicator: {
+            height: 2,
+          },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: {
+            minHeight: 40,
+            minWidth: 64,
+            paddingInline: 12,
+            fontSize: 13,
+            fontWeight: 500,
+            textTransform: 'none',
+          },
+        },
+      },
+      MuiTableCell: {
+        styleOverrides: {
+          root: {
+            borderBottomColor: isDark ? 'rgba(225, 233, 226, 0.12)' : '#E1E5E1',
+            fontVariantNumeric: 'tabular-nums',
+          },
+          head: {
+            color: isDark ? '#A9B2AB' : '#78827B',
+            fontWeight: 500,
           },
         },
       },

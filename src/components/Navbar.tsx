@@ -53,7 +53,7 @@ export function Navbar() {
           sx={{ flexShrink: 0 }}
           aria-label="the20twenty home"
         >
-          <Typography sx={{ fontFamily: '"Manrope Variable", Manrope, sans-serif', fontWeight: 600, fontSize: 16 }}>
+          <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
             the20twenty
           </Typography>
         </Link>

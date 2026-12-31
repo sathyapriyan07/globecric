@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from 'lucide-react';
+import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';
 import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { PlayerCardArt } from '../components/player/PlayerCardArt';
 import { NationalityFlag } from '../components/NationalityFlag';
+import { PillNavTabs } from '../components/ui/PillNavTabs';
 import { SetupBanner } from '../components/SetupBanner';
 import {
   useAllMatchesForResults,
@@ -621,7 +623,7 @@ function SearchableYearSelect({
                 }}
                 className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   value === option
-                    ? 'bg-[#EAF2FF] dark:bg-[#142A48] text-[#005DBA] dark:text-[#B9D7FF]'
+                      ? 'bg-[#E8F0EC] text-[#073B2D] dark:bg-[#14251D] dark:text-[#A4C7B1]'
                     : 'text-[#1D1D1F] dark:text-[#F5F5F7] hover:bg-[#F6F7F6] dark:hover:bg-white/[0.06]'
                 }`}
               >
@@ -866,18 +868,20 @@ export function TeamDetailPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
         <SetupBanner />
-      </main>
+      </Container>
     );
   }
 
   if (teamsLoading || playersLoading) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-4">
-        <div className="h-12 animate-pulse border-b border-border bg-surface-raised" />
-        <div className="h-28 animate-pulse border-b border-border bg-surface-raised" />
-      </main>
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
+        <Box role="status" aria-label="Loading team details" sx={{ display: 'grid', gap: 2 }}>
+          <Skeleton variant="rounded" height={48} />
+          <Skeleton variant="rounded" height={112} />
+        </Box>
+      </Container>
     );
   }
 
@@ -890,43 +894,37 @@ export function TeamDetailPage() {
       ? playersLoadError.message
       : 'Unexpected player data error';
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <section className="apple-card rounded-2xl bg-white dark:bg-[#1C1C21] p-6 space-y-3">
-          <Link
-            to="/teams"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#007AFF] dark:text-[#64B5F6]"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Teams
-          </Link>
-          <h1 className="font-display text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+      <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 6 } }}>
+        <Alert severity="error">
+          <Typography component="h1" variant="subtitle1" sx={{ fontWeight: 600 }}>
             Could not load team details
-          </h1>
-          <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">{message}</p>
-        </section>
-      </main>
+          </Typography>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            {message}
+          </Typography>
+          <Button component={Link} to="/teams" color="inherit" size="small" startIcon={<ArrowLeft />}>
+            Teams
+          </Button>
+        </Alert>
+      </Container>
     );
   }
 
   if (!team) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <section className="apple-card rounded-2xl bg-white dark:bg-[#1C1C21] p-8 text-center space-y-3">
-          <h1 className="font-display text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+      <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 6 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
+          <Typography component="h1" variant="h6" gutterBottom>
             Team not found
-          </h1>
-          <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
+          </Typography>
+          <Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>
             This team may be inactive or no longer available.
-          </p>
-          <Link
-            to="/teams"
-            className="apple-btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm"
-          >
-            <ArrowLeft className="w-4 h-4" />
+          </Typography>
+          <Button component={Link} to="/teams" variant="contained" size="small" startIcon={<ArrowLeft />}>
             Browse teams
-          </Link>
-        </section>
-      </main>
+          </Button>
+        </Paper>
+      </Container>
     );
   }
 
@@ -983,23 +981,15 @@ export function TeamDetailPage() {
       </header>
 
       {/* Tab bar */}
-      <div className="sticky top-12 z-30 overflow-x-auto border-b border-border bg-card px-3 sm:px-6">
-        <div className="flex min-w-max gap-4 sm:gap-6">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex min-h-9 shrink-0 items-center justify-center border-b-2 px-1 text-[11px] font-semibold transition-colors sm:min-h-10 sm:text-xs ${
-                activeTab === tab.id
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <div className="sticky top-12 z-30 border-b border-border bg-card px-3 sm:px-6">
+        <PillNavTabs
+          items={TABS.map(({ id, label }) => ({ key: id, label }))}
+          selectedKey={activeTab}
+          onSelectionChange={(key) => setActiveTab(key as DetailTab)}
+          ariaLabel="Team sections"
+          size="sm"
+          surface="none"
+        />
       </div>
 
       {/* Tab content */}

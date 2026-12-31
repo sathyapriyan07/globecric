@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from 'lucide-react';
+import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';
 import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
@@ -480,46 +481,52 @@ export function LeagueDetailPage() {
 
   if (isLoading) {
     return (
-      <main className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6">
-        <div className="apple-card h-40 animate-pulse bg-white dark:bg-[#1C1C21]" />
-        <div className="apple-card h-56 animate-pulse bg-white dark:bg-[#1C1C21]" />
-      </main>
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
+        <Box role="status" aria-label="Loading league details" sx={{ display: 'grid', gap: 2 }}>
+          <Skeleton variant="rounded" height={160} />
+          <Skeleton variant="rounded" height={224} />
+        </Box>
+      </Container>
     );
   }
 
   if (isError) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <section className="apple-card space-y-3 rounded-2xl bg-white p-6 dark:bg-[#1C1C21]">
-          <h1 className="font-display text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+      <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 6 } }}>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          <Typography component="h1" variant="subtitle1" sx={{ fontWeight: 600 }}>
             Could not load league
-          </h1>
-          <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
+          </Typography>
+          <Typography variant="body2">
             {error instanceof Error ? error.message : 'Unexpected database error'}
-          </p>
-          <button type="button" onClick={() => void refetch()} className="apple-btn-primary px-4 py-2 text-xs">
-            Try again
-          </button>
-        </section>
-      </main>
+          </Typography>
+        </Alert>
+      </Container>
     );
   }
 
   if (!league) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <section className="apple-card space-y-3 rounded-2xl bg-white p-6 dark:bg-[#1C1C21]">
-          <h1 className="font-display text-xl font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+      <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 6 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 } }}>
+          <Typography component="h1" variant="h6" gutterBottom>
             League not found
-          </h1>
-          <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
+          </Typography>
+          <Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>
             No league matches the code “{code}”.
-          </p>
-          <Link to="/leagues" className="apple-btn-primary inline-flex px-4 py-2 text-xs">
+          </Typography>
+          <Button component={Link} to="/leagues" variant="contained" size="small">
             Browse leagues
-          </Link>
-        </section>
-      </main>
+          </Button>
+        </Paper>
+      </Container>
     );
   }
 

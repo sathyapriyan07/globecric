@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Award, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { Alert, Box, Button, Container, Skeleton, Typography } from '@mui/material';
 import { NationalityFlag } from '../components/NationalityFlag';
 import { expandPlayerStyleLabel } from '../components/PlayerRoleStats';
 import { SetupBanner } from '../components/SetupBanner';
@@ -1549,37 +1550,45 @@ export function PlayerDetailPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
         <SetupBanner />
-      </main>
+      </Container>
     );
   }
 
   if (isLoading) {
     return (
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="h-9 w-40 rounded-xl bg-black/[0.05] dark:bg-white/[0.06]" />
-        <div className="apple-card bg-white h-56" />
-        <div className="apple-card bg-white h-64" />
-      </main>
+      <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 } }}>
+        <Box role="status" aria-label="Loading player profile" sx={{ display: 'grid', gap: 2 }}>
+          <Skeleton variant="rounded" width={160} height={36} />
+          <Skeleton variant="rounded" height={224} />
+          <Skeleton variant="rounded" height={256} />
+        </Box>
+      </Container>
     );
   }
 
   if (isError || !player) {
     return (
-      <main className="max-w-2xl mx-auto px-4 sm:px-6 py-12">
-        <div className="apple-card bg-[#FEECEE] border-[#FF3B30]/20 p-8 space-y-4">
-          <h1 className="font-display text-2xl text-[#1D1D1F]">Player Not Found</h1>
-          <p className="text-sm text-[#1D1D1F]">
+      <Container component="main" maxWidth="sm" sx={{ py: { xs: 4, sm: 6 } }}>
+        <Alert
+          severity={isError ? 'error' : 'warning'}
+          action={
+            <Button component={Link} to="/players" color="inherit" size="small">
+              Back to players
+            </Button>
+          }
+        >
+          <Typography component="h1" variant="subtitle1" sx={{ fontWeight: 600 }}>
+            Player not found
+          </Typography>
+          <Typography variant="body2">
             {isError && error instanceof Error
               ? error.message
               : 'This player record does not exist or could not be loaded.'}
-          </p>
-          <Link to="/players" className="inline-block apple-btn-white px-5 py-2.5 text-xs">
-            Back to Players
-          </Link>
-        </div>
-      </main>
+          </Typography>
+        </Alert>
+      </Container>
     );
   }
 
@@ -1615,22 +1624,14 @@ export function PlayerDetailPage() {
 
   const FormatSelector =
     availableFormats.length > 1 ? (
-      <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] p-0.5">
-        {availableFormats.map((fmt) => (
-          <button
-            key={fmt}
-            type="button"
-            onClick={() => setSelectedFormat(fmt)}
-            className={`px-2.5 py-0.5 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
-              activeFormat === fmt
-                ? 'apple-segment-active'
-                : 'text-[#6E6E73] dark:text-[#A1A1AA] hover:text-[#1D1D1F] dark:hover:text-white'
-            }`}
-          >
-            {fmt}
-          </button>
-        ))}
-      </div>
+      <PillNavTabs
+        items={availableFormats.map((format) => ({ key: format, label: format }))}
+        selectedKey={activeFormat}
+        onSelectionChange={(format) => setSelectedFormat(format as CricketFormat)}
+        ariaLabel="Player statistics format"
+        size="sm"
+        surface="solid"
+      />
     ) : null;
 
   const playerDetailTabs = [

@@ -114,7 +114,6 @@ export function ResultsLanding({
           <p className="text-sm text-[#657268] dark:text-[#A7B0A9]">T20 cricket archive</p>
           <h1
             className="mt-2 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
-            style={{ fontFamily: 'Manrope, "Inter Variable", sans-serif' }}
           >
             Results archive
           </h1>
@@ -210,7 +209,6 @@ export function ResultsLanding({
               <p className="text-sm text-[#657268] dark:text-[#A7B0A9]">{activeLabel}</p>
               <h2
                 className="mt-1 text-2xl font-semibold tracking-tight"
-                style={{ fontFamily: 'Manrope, "Inter Variable", sans-serif' }}
               >
                 Season archive
               </h2>
@@ -287,7 +285,6 @@ export function ResultsLanding({
                       <div className="min-w-0">
                         <p
                           className="text-2xl font-medium leading-none tracking-tight sm:text-3xl"
-                          style={{ fontFamily: 'Manrope, "Inter Variable", sans-serif' }}
                         >
                           {season.year}
                         </p>

@@ -1686,7 +1686,7 @@ export function MatchScorecardView({
                                             <div className="text-[7px] font-medium uppercase text-[#6E6E73] dark:text-[#A1A1AA] sm:text-[8px]">
                                               {stat.label}
                                             </div>
-                                            <div className="mt-0.5 text-[11px] font-semibold leading-4 tabular-nums text-[#1D1D1F] dark:text-[#F5F5F7]">
+                                            <div className="mt-0.5 text-[11px] font-semibold leading-4 text-[#1D1D1F] dark:text-[#F5F5F7]">
                                               {stat.value}
                                             </div>
                                           </div>

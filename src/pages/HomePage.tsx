@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { CricketPitchIllustration } from '../components/home/CricketPitchIllustration';
 import { GlobalSearch } from '../components/home/GlobalSearch';
 import {
   ArchiveOverviewSection,
@@ -80,7 +79,6 @@ function TeamIdentity({ match, side }: { match: CricketMatch; side: 'home' | 'aw
   const code = getTeamCode(match, side);
   const logo = getTeamLogo(match, side);
   const color = getTeamColor(match, side);
-  const name = getTeamName(match, side);
 
   return (
     <div className="flex min-w-0 items-center gap-2">
@@ -95,8 +93,7 @@ function TeamIdentity({ match, side }: { match: CricketMatch; side: 'home' | 'aw
         )}
       </div>
       <div className="min-w-0">
-        <div className="text-[11px] font-medium text-muted-foreground">{code}</div>
-        <div className="truncate text-sm font-medium text-foreground">{name}</div>
+        <div className="truncate text-sm font-medium text-foreground">{code}</div>
       </div>
     </div>
   );
@@ -125,9 +122,9 @@ function MatchCard({ match }: { match: CricketMatch }) {
     <Link
       to={`/matches/${match.id}`}
       aria-label={`Open scorecard: ${getTeamName(match, 'home')} versus ${getTeamName(match, 'away')}`}
-      className="block rounded-xl border border-border bg-card p-4 text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa] sm:p-5"
+      className="grid gap-3 py-4 text-inherit no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1769aa] sm:grid-cols-[minmax(140px,0.8fr)_minmax(0,1.8fr)_minmax(180px,1fr)] sm:items-center sm:gap-5 sm:py-5"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="truncate text-xs text-muted-foreground">
           <span className="font-medium text-foreground">{competition}</span>
           <span className="mx-2">·</span>{formatMatchDate(match.match_date)}
@@ -139,25 +136,29 @@ function MatchCard({ match }: { match: CricketMatch }) {
         </span>
       </div>
 
-      <div className="my-4 grid min-w-0 grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center gap-2 border-y border-border py-4 sm:my-5 sm:py-5">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] items-center gap-2">
         <div className="min-w-0">
-          <TeamIdentity match={match} side="home" />
-          <div className={`mt-3 font-display text-xl font-semibold tabular-nums ${winningSide === 'home' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
-            {homeInnings ? `${homeInnings.total_runs}/${homeInnings.total_wickets}` : '—'}
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <TeamIdentity match={match} side="home" />
+            <span className={`shrink-0 font-display text-lg font-semibold ${winningSide === 'home' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
+              {homeInnings ? `${homeInnings.total_runs}/${homeInnings.total_wickets}` : '—'}
+            </span>
           </div>
-          <div className="mt-1 text-xs tabular-nums text-muted-foreground">{homeInnings ? `${homeInnings.overs} overs` : 'Overs unavailable'}</div>
+          <div className="mt-1 text-right text-[11px] text-muted-foreground">{homeInnings ? `${homeInnings.overs} overs` : 'Overs unavailable'}</div>
         </div>
         <span className="text-center text-xs font-medium text-muted-foreground">v</span>
         <div className="min-w-0">
-          <TeamIdentity match={match} side="away" />
-          <div className={`mt-3 text-right font-display text-xl font-semibold tabular-nums ${winningSide === 'away' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
-            {awayInnings ? `${awayInnings.total_runs}/${awayInnings.total_wickets}` : '—'}
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <TeamIdentity match={match} side="away" />
+            <span className={`shrink-0 font-display text-lg font-semibold ${winningSide === 'away' ? 'text-[#1769aa] dark:text-[#8ec4f2]' : 'text-foreground'}`}>
+              {awayInnings ? `${awayInnings.total_runs}/${awayInnings.total_wickets}` : '—'}
+            </span>
           </div>
-          <div className="mt-1 text-right text-xs tabular-nums text-muted-foreground">{awayInnings ? `${awayInnings.overs} overs` : 'Overs unavailable'}</div>
+          <div className="mt-1 text-right text-[11px] text-muted-foreground">{awayInnings ? `${awayInnings.overs} overs` : 'Overs unavailable'}</div>
         </div>
       </div>
 
-      <div className="flex min-w-0 items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-3 sm:justify-end">
         <span className="min-w-0 truncate text-sm text-muted-foreground">{result}</span>
         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#1769aa] dark:text-[#8ec4f2]">
           {match.status === 'Completed' || match.status === 'Abandoned' ? 'Scorecard' : 'Details'}
@@ -180,7 +181,7 @@ export function HomePage() {
 
   return (
     <main className="mx-auto w-full min-w-0 max-w-7xl space-y-10 overflow-x-clip px-4 pb-10 pt-6 sm:space-y-14 sm:px-6 sm:pt-10">
-      <section aria-labelledby="home-heading" className="grid items-center gap-6 sm:gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+      <section aria-labelledby="home-heading" className="grid gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-end md:gap-10">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">THE T20 ARCHIVE · 2026</p>
           <h1 id="home-heading" className="mt-3 max-w-2xl font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
@@ -189,10 +190,12 @@ export function HomePage() {
           <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
             Explore players, teams, competitions, matches and statistics from across the T20 cricket universe.
           </p>
-          <div className="mt-6 max-w-2xl">
+        </div>
+        <div className="min-w-0">
+          <div className="max-w-2xl">
             <GlobalSearch />
           </div>
-          <nav aria-label="Archive sections" className="-mx-4 mt-4 flex gap-5 overflow-x-auto px-4 sm:mx-0 sm:gap-6 sm:px-0">
+          <nav aria-label="Archive sections" className="mt-4 flex gap-5 overflow-x-auto sm:gap-6">
             {QUICK_LINKS.map(({ label, to }) => (
               <NavLink
                 key={to}
@@ -210,15 +213,6 @@ export function HomePage() {
               </NavLink>
             ))}
           </nav>
-        </div>
-        <div className="mx-auto w-full max-w-[440px] rounded-2xl border border-border bg-card p-3 sm:p-5 lg:max-w-[480px] lg:justify-self-end">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#1769aa]" aria-hidden="true" />
-            T20 field map
-          </div>
-          <div className="mt-4">
-            <CricketPitchIllustration />
-          </div>
         </div>
       </section>
 
@@ -263,7 +257,7 @@ export function HomePage() {
                 Could not load matches: {matchesError instanceof Error ? matchesError.message : 'The match archive is unavailable.'}
               </p>
             ) : matches.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="divide-y border-b border-border">
                 {matches.map((match) => <MatchCard key={match.id} match={match} />)}
               </div>
             ) : homeData ? (

@@ -120,7 +120,7 @@ function TeamRow({
       >
         {name}
       </span>
-      <span className={`shrink-0 text-sm leading-none tabular-nums ${isWinner ? 'font-semibold text-primary' : 'font-medium text-foreground'}`}>
+      <span className={`shrink-0 text-sm leading-none ${isWinner ? 'font-semibold text-primary' : 'font-medium text-foreground'}`}>
         {score}
       </span>
     </div>

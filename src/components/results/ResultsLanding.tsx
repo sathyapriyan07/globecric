@@ -73,15 +73,15 @@ export function ResultsLanding({
           <dl className="grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-5 md:border-l md:border-t-0 md:pl-8 md:pt-0">
             <div className="pr-3">
               <dt className="text-sm text-white/70">Matches</dt>
-              <dd className="mt-1 tabular-nums text-3xl font-semibold tracking-tight sm:text-4xl">{matchCount}</dd>
+              <dd className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{matchCount}</dd>
             </div>
             <div className="px-3">
               <dt className="text-sm text-white/70">Seasons</dt>
-              <dd className="mt-1 tabular-nums text-3xl font-semibold tracking-tight sm:text-4xl">{seasonCount}</dd>
+              <dd className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{seasonCount}</dd>
             </div>
             <div className="pl-3">
               <dt className="text-sm text-white/70">Completed</dt>
-              <dd className="mt-1 tabular-nums text-3xl font-semibold tracking-tight sm:text-4xl">{completedCount}</dd>
+              <dd className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{completedCount}</dd>
             </div>
           </dl>
         </div>
@@ -118,7 +118,7 @@ export function ResultsLanding({
                   )}
                   <span>{league.info.label}</span>
                   <span
-                    className={`tabular-nums text-xs ${
+                    className={`text-xs ${
                       selected ? 'text-white/75' : 'text-[#657268] dark:text-[#a1aaa3]'
                     }`}
                   >
@@ -165,7 +165,7 @@ export function ResultsLanding({
                     className="group grid grid-cols-2 items-start gap-x-3 gap-y-4 border-b border-[#dfe5df] px-4 py-5 last:border-b-0 hover:bg-[#f5f8f5] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#315b45] dark:border-white/15 dark:hover:bg-[#222523] sm:grid-cols-4 sm:items-center sm:gap-4 sm:px-6"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="w-6 shrink-0 text-xs font-semibold tabular-nums text-[#526156] dark:text-[#b7c0b9]">
+                      <span className="w-6 shrink-0 text-xs font-semibold text-[#526156] dark:text-[#b7c0b9]">
                         {String(index + 1).padStart(2, '0')}
                       </span>
                       <div>

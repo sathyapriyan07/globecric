@@ -319,7 +319,7 @@ export function GlobalSearch({ standalone = false }: { standalone?: boolean }) {
                       <span className="shrink-0 text-[11px] text-muted-foreground">{categoryLabel(result.kind)}</span>
                     </span>
                     {result.detail && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{result.detail}</span>}
-                    {result.stats && <span className="mt-0.5 block truncate text-xs tabular-nums text-[#1769aa]">{result.stats}</span>}
+                    {result.stats && <span className="mt-0.5 block truncate text-xs text-[#1769aa]">{result.stats}</span>}
                   </span>
                   <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </Link>

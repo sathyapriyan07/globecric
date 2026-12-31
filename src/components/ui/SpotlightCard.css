@@ -1,0 +1,71 @@
+.spotlight-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--spotlight-border);
+  border-radius: 14px;
+  background: var(--spotlight-surface);
+  box-shadow: var(--spotlight-shadow);
+}
+
+.spotlight-card__content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+
+.spotlight-card__light,
+.spotlight-card__border,
+.spotlight-card__edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.spotlight-card__light {
+  z-index: 0;
+  background: var(--spotlight-fill, none);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.spotlight-card__border,
+.spotlight-card__edge {
+  z-index: 2;
+  padding: 1px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.spotlight-card__border {
+  background: var(--spotlight-border);
+}
+
+.spotlight-card__edge {
+  background: var(--spotlight-edge-fill, none);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.spotlight-card[data-active='true'] .spotlight-card__light,
+.spotlight-card:focus-within .spotlight-card__light {
+  opacity: 1;
+}
+
+.spotlight-card[data-active='true'] .spotlight-card__edge,
+.spotlight-card:focus-within .spotlight-card__edge {
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-card__light,
+  .spotlight-card__edge {
+    transition: none;
+  }
+}

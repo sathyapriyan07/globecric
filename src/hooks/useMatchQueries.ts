@@ -1931,28 +1931,40 @@ export function useUpsertMatchMutation() {
   });
 }
 
-export function useUpdateMatchTeamLinksMutation() {
+export function useUpdateTeamNameLinksMutation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: {
-      matchId: string;
-      homeTeamId: string | null;
-      awayTeamId: string | null;
+      teamNames: string[];
+      teamId: string | null;
     }) => {
+      if (input.teamNames.length === 0) {
+        throw new Error('No matching team names were provided.');
+      }
+
       const sb = getSupabase();
-      const { error } = await sb
-        .from('matches')
-        .update({
-          home_team_id: input.homeTeamId,
-          away_team_id: input.awayTeamId,
-        })
-        .eq('id', input.matchId);
-      if (error) throw new Error(error.message);
+      const [homeResult, awayResult] = await Promise.all([
+        sb
+          .from('matches')
+          .update({ home_team_id: input.teamId })
+          .in('home_team_name', input.teamNames),
+        sb
+          .from('matches')
+          .update({ away_team_id: input.teamId })
+          .in('away_team_name', input.teamNames),
+      ]);
+      const errors = [
+        homeResult.error && `Home links: ${homeResult.error.message}`,
+        awayResult.error && `Away links: ${awayResult.error.message}`,
+      ].filter((message): message is string => Boolean(message));
+      if (errors.length > 0) throw new Error(errors.join('; '));
+
       return input;
     },
-    onSuccess: ({ matchId }) => {
+    onSettled: async () => {
       qc.invalidateQueries({ queryKey: ['matches'] });
-      qc.invalidateQueries({ queryKey: matchQueryKeys.scorecard(matchId) });
+      qc.invalidateQueries({ queryKey: ['match-scorecard'] });
+      qc.invalidateQueries({ queryKey: ['match-team-insights'] });
     },
   });
 }

@@ -1464,6 +1464,8 @@ export function useDeleteMatchImportJobDataMutation() {
       qc.invalidateQueries({ queryKey: ['match-squad'] });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
       qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-bowling-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-match-innings'] });
       qc.invalidateQueries({ queryKey: ['year-match-stats'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.playerMatchActivity });
       qc.invalidateQueries({ queryKey: ['match-team-insights'] });
@@ -1693,6 +1695,7 @@ export interface PlayerMatchScoreEntry {
 export interface PlayerBattingDeliveryStats {
   ballsFaced: number;
   dotBalls: number;
+  nonBoundaryScoringBalls: number;
   overs: Record<number, PlayerBattingPhaseStats>;
 }
 
@@ -1703,6 +1706,59 @@ export interface PlayerBattingPhaseStats {
   fours: number;
   sixes: number;
   dismissals: number;
+}
+
+export interface PlayerBowlingPhaseStats {
+  ballsBowled: number;
+  runsConceded: number;
+  wickets: number;
+  dotBalls: number;
+  fours: number;
+  sixes: number;
+  wides: number;
+  noBalls: number;
+}
+
+export interface PlayerBowlingDeliveryStats {
+  overs: Record<number, PlayerBowlingPhaseStats>;
+}
+
+export type PlayerMatchInningsSummary = Pick<
+  MatchInnings,
+  'id' | 'match_id' | 'innings_number' | 'batting_team_name' | 'total_runs' | 'total_wickets' | 'super_over'
+>;
+
+export function usePlayerMatchInnings(matchIds: string[]) {
+  const uniqueMatchIds = [...new Set(matchIds.filter(Boolean))].sort();
+  return useQuery<PlayerMatchInningsSummary[]>({
+    queryKey: ['player-match-innings', uniqueMatchIds],
+    enabled: isSupabaseConfigured && uniqueMatchIds.length > 0,
+    queryFn: async () => {
+      const sb = getSupabase();
+      const innings: PlayerMatchInningsSummary[] = [];
+      try {
+        for (let index = 0; index < uniqueMatchIds.length; index += 100) {
+          const ids = uniqueMatchIds.slice(index, index + 100);
+          innings.push(
+            ...await fetchAllPages<PlayerMatchInningsSummary>((from, to) =>
+              sb
+                .from('match_innings')
+                .select('id, match_id, innings_number, batting_team_name, total_runs, total_wickets, super_over')
+                .in('match_id', ids)
+                .order('match_id')
+                .order('innings_number')
+                .range(from, to)
+            )
+          );
+        }
+      } catch (error) {
+        if (!isMissingMatchSchema(error instanceof Error ? error.message : String(error))) {
+          throw error;
+        }
+      }
+      return innings;
+    },
+  });
 }
 
 export function usePlayerBattingDeliveryStats(playerId?: string) {
@@ -1746,6 +1802,7 @@ export function usePlayerBattingDeliveryStats(playerId?: string) {
         const matchStats = stats.get(delivery.match_id) ?? {
           ballsFaced: 0,
           dotBalls: 0,
+          nonBoundaryScoringBalls: 0,
           overs: {},
         };
         const overStats = matchStats.overs[delivery.over_number] ?? {
@@ -1775,6 +1832,96 @@ export function usePlayerBattingDeliveryStats(playerId?: string) {
             matchStats.dotBalls += 1;
             overStats.dotBalls += 1;
           }
+          if (batterRuns > 0 && batterRuns !== 4 && batterRuns !== 6) {
+            matchStats.nonBoundaryScoringBalls += 1;
+          }
+        }
+        matchStats.overs[delivery.over_number] = overStats;
+        stats.set(delivery.match_id, matchStats);
+      }
+      return stats;
+    },
+  });
+}
+
+export function usePlayerBowlingDeliveryStats(playerId?: string) {
+  return useQuery<Map<string, PlayerBowlingDeliveryStats>>({
+    queryKey: ['player-bowling-delivery-stats', playerId],
+    enabled: isSupabaseConfigured && Boolean(playerId),
+    queryFn: async () => {
+      if (!playerId) return new Map();
+      const sb = getSupabase();
+      type DeliveryRow = Pick<
+        MatchDelivery,
+        | 'id'
+        | 'match_id'
+        | 'over_number'
+        | 'runs_batter'
+        | 'runs_total'
+        | 'extras_type'
+        | 'is_wicket'
+        | 'wicket_kind'
+      >;
+      let deliveries: DeliveryRow[];
+      try {
+        deliveries = await fetchAllPages<DeliveryRow>((from, to) =>
+          sb
+            .from('match_deliveries')
+            .select('id, match_id, over_number, runs_batter, runs_total, extras_type, is_wicket, wicket_kind')
+            .eq('bowler_player_id', playerId)
+            .order('match_id', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to)
+        );
+      } catch (error) {
+        if (isMissingMatchSchema(error instanceof Error ? error.message : String(error))) {
+          return new Map();
+        }
+        throw error;
+      }
+
+      const stats = new Map<string, PlayerBowlingDeliveryStats>();
+      const bowlerCreditedWickets = new Set([
+        'bowled',
+        'caught',
+        'lbw',
+        'stumped',
+        'hit wicket',
+        'caught and bowled',
+      ]);
+      for (const delivery of deliveries) {
+        const matchStats = stats.get(delivery.match_id) ?? { overs: {} };
+        const overStats = matchStats.overs[delivery.over_number] ?? {
+          ballsBowled: 0,
+          runsConceded: 0,
+          wickets: 0,
+          dotBalls: 0,
+          fours: 0,
+          sixes: 0,
+          wides: 0,
+          noBalls: 0,
+        };
+        const extras = String(delivery.extras_type ?? '').trim().toLowerCase();
+        const isWide = /\bwd\b|wide/.test(extras);
+        const isNoBall = /\bnb\b|no.?ball/.test(extras);
+        const isBye = /bye|penalty/.test(extras);
+        const batterRuns = Number(delivery.runs_batter) || 0;
+        const totalRuns = Number(delivery.runs_total) || 0;
+        const runsConceded = isBye ? batterRuns : totalRuns;
+        if (!isWide && !isNoBall) overStats.ballsBowled += 1;
+        overStats.runsConceded += runsConceded;
+        if (totalRuns === 0) overStats.dotBalls += 1;
+        if (batterRuns === 4) overStats.fours += 1;
+        if (batterRuns === 6) overStats.sixes += 1;
+        if (isWide) overStats.wides += 1;
+        if (isNoBall) overStats.noBalls += 1;
+        const wicketKind = String(delivery.wicket_kind ?? '')
+          .trim()
+          .toLowerCase()
+          .replace(/[_-]+/g, ' ')
+          .replace(/\s+/g, ' ');
+        if (delivery.is_wicket && bowlerCreditedWickets.has(wicketKind)) {
+          overStats.wickets += 1;
         }
         matchStats.overs[delivery.over_number] = overStats;
         stats.set(delivery.match_id, matchStats);
@@ -2144,6 +2291,8 @@ export function useDeleteMatchMutation() {
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
       qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-bowling-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-match-innings'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
@@ -2475,6 +2624,8 @@ export function useSaveMatchScorecardMutation() {
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
       qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-bowling-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-match-innings'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
@@ -3684,6 +3835,8 @@ export function useRunMatchImportJobMutation() {
       qc.invalidateQueries({ queryKey: ['player'] });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
       qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-bowling-delivery-stats'] });
+      qc.invalidateQueries({ queryKey: ['player-match-innings'] });
       qc.invalidateQueries({ queryKey: ['match-import-existing-keys'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });

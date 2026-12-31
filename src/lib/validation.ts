@@ -121,7 +121,6 @@ export const formatCareerStatsSchema = z.object({
 export const cricketFormatSchema = z.enum(['T20', 'T20I', 'ODI', 'TEST', 'T10']);
 
 export const tournamentFormSchema = z.object({
-    league_id: z.string().uuid().nullable(),
   name: z.string().trim().min(2, 'Tournament name is required').max(100),
   short_code: z
     .string()

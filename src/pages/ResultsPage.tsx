@@ -11,7 +11,6 @@ import {
   Trophy,
 } from '../components/ui/muiIcons';
 import { MatchResultCard } from '../components/MatchResultCard';
-import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
 import { SeasonLeaderboards } from '../components/results/SeasonLeaderboards';
 import { ResultsLanding } from '../components/results/ResultsLanding';
 import { PlayerAvatar } from '../components/PlayerAvatar';
@@ -1689,7 +1688,12 @@ export function ResultsPage() {
                             meta={teamMetaByName.get(normalizeTeamName(row.name))}
                             sizeClass="w-5 h-5"
                           />
-                          <span className="truncate">{row.name}</span>
+                          <span className="truncate" title={row.name}>
+                            {getTeamDisplayCode(
+                              row.name,
+                              teamMetaByName.get(normalizeTeamName(row.name))
+                            )}
+                          </span>
                         </span>
                       </td>
                       <td className="px-1.5 py-2.5 text-right text-[#626267] dark:text-[#D1D1D6]">
@@ -1964,7 +1968,7 @@ export function ResultsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 rounded-[22px] border border-black/[0.08] bg-[#F1F1F3] p-3 text-[11px] shadow-sm dark:border-white/[0.08] dark:bg-[#19191B] lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 text-[11px] lg:grid-cols-5">
           <div className="relative col-span-2 lg:col-span-2">
             <Search className="w-3.5 h-3.5 text-[#6E6E73] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -2048,18 +2052,16 @@ export function ResultsPage() {
             </div>
           </div>
         ) : (
-          <MatchCardsCarousel
-            matches={filteredYearMatches.slice(0, visibleLimit)}
-            ariaLabel={`${activeYearSummary.year} match results`}
-            renderMatch={(match) => (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredYearMatches.slice(0, visibleLimit).map((match) => (
               <MatchResultCard
                 key={match.id}
                 match={match}
                 homeTeamMeta={teamMetaByName.get(normalizeTeamName(match.home_team_name))}
                 awayTeamMeta={teamMetaByName.get(normalizeTeamName(match.away_team_name))}
               />
-            )}
-          />
+            ))}
+          </div>
         )}
 
         {filteredYearMatches.length > visibleLimit && (

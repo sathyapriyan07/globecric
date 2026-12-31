@@ -2565,7 +2565,7 @@ export function PlayersManager() {
 
       {/* Create / Edit Player Page */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F5F5F3] p-4 dark:bg-[#111312] sm:p-8">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F5F5F3] p-4 pb-32 dark:bg-[#111312] sm:p-8 sm:pb-8">
           <div className="apple-card mx-auto w-full max-w-5xl bg-white p-3 sm:p-6 dark:bg-[#1C1C21]">
             <div className="flex items-center justify-between gap-2 border-b border-black/[0.08] pb-2 sm:pb-3.5 mb-3 sm:mb-4">
               <h3 className="min-w-0 font-display text-base sm:text-lg text-[#1D1D1F]">
@@ -4001,7 +4001,7 @@ export function PlayersManager() {
 
       {/* Bulk Excel / CSV Stats Import Page */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F5F5F3] p-4 dark:bg-[#111312] sm:p-8">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#F5F5F3] p-4 pb-32 dark:bg-[#111312] sm:p-8 sm:pb-8">
           <div className="apple-card mx-auto w-full max-w-5xl space-y-4 bg-white p-6 dark:bg-[#1C1C21]">
             <div className="flex items-center justify-between border-b border-black/[0.08] pb-3.5">
               <div>

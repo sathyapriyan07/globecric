@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Square,
+  Trash2,
   Upload,
   UserPlus,
   X,
@@ -21,6 +22,7 @@ import * as XLSX from 'xlsx';
 import {
   fetchFromProviderProxy,
   useBulkCreateMissingPlayersMutation,
+  useDeleteMatchImportJobDataMutation,
   useExistingMatchKeys,
   useMatchImportJobs,
   usePlayerExternalIds,
@@ -64,6 +66,7 @@ import type {
   ScorecardImportWorkerRequest,
   ScorecardImportWorkerResponse,
 } from '../../workers/scorecardImportWorker';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 type ScorecardParseProgress = {
   fileName: string;
@@ -174,10 +177,14 @@ export function ScorecardImporter() {
   const { data: players = [] } = usePlayers(undefined, false);
   const { data: existingMatchKeys = [] } = useExistingMatchKeys(true);
   const { data: externalIds = [] } = usePlayerExternalIds(true);
-  const { data: importJobs = [] } = useMatchImportJobs(true);
+  const {
+    data: importJobs = [],
+    error: importJobsError,
+  } = useMatchImportJobs(true);
   const { data: providerStatus } = useProviderStatus(true);
 
   const runImport = useRunMatchImportJobMutation();
+  const purgeImportJobData = useDeleteMatchImportJobDataMutation();
   const recalcStats = useRecalculatePlayerStatsMutation();
   const createPlayer = useUpsertPlayerMutation();
   const bulkCreateMissing = useBulkCreateMissingPlayersMutation();
@@ -242,6 +249,10 @@ export function ScorecardImporter() {
     currentTitle: string;
   } | null>(null);
   const [jobResult, setJobResult] = useState<RunImportJobResult | null>(null);
+  const [selectedImportJobId, setSelectedImportJobId] = useState<string | null>(null);
+  const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
+  const [purgeNotice, setPurgeNotice] = useState<string | null>(null);
+  const [purgeError, setPurgeError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const lastParseProgressUpdateRef = useRef(Number.NEGATIVE_INFINITY);
@@ -268,6 +279,16 @@ export function ScorecardImporter() {
   const selectedTournamentName = useMemo(
     () => tournaments.find((t) => t.id === tournamentId)?.name ?? '',
     [tournaments, tournamentId]
+  );
+  const selectedImportJob = importJobs.find(
+    (job) => job.id === selectedImportJobId
+  );
+  const canPurgeSelectedJob = Boolean(
+    selectedImportJob?.purge_tracking_enabled &&
+      !selectedImportJob.purged_at &&
+      selectedImportJob.purgeable_matches > 0 &&
+      selectedImportJob.status !== 'pending' &&
+      selectedImportJob.status !== 'running'
   );
 
   const playersById = useMemo(
@@ -1881,13 +1902,19 @@ export function ScorecardImporter() {
             Import Job History
           </h3>
         </div>
-        {importJobs.length === 0 ? (
+        {importJobsError && (
+          <p role="alert" className="text-xs text-red-700">
+            Could not load import job history: {importJobsError.message}
+          </p>
+        )}
+        {!importJobsError && importJobs.length === 0 ? (
           <div className="text-xs text-[#6E6E73]">No import jobs recorded yet.</div>
-        ) : (
+        ) : importJobs.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="text-[#6E6E73] border-b border-black/[0.06]">
+                  <th className="py-2 pr-2 font-semibold">Select</th>
                   <th className="py-2 pr-3 font-semibold">Job</th>
                   <th className="py-2 px-3 font-semibold">Source / Scope</th>
                   <th className="py-2 px-3 font-semibold">Results</th>
@@ -1898,8 +1925,26 @@ export function ScorecardImporter() {
               <tbody className="divide-y divide-black/[0.05]">
                 {importJobs.map((job) => (
                   <tr key={job.id}>
+                    <td className="py-2 pr-2">
+                      <input
+                        type="radio"
+                        name="selected-import-job"
+                        checked={selectedImportJobId === job.id}
+                        onChange={() => {
+                          setSelectedImportJobId(job.id);
+                          setPurgeNotice(null);
+                          setPurgeError(null);
+                        }}
+                        aria-label={`Select import job ${job.job_name}`}
+                      />
+                    </td>
                     <td className="py-2 pr-3 font-medium text-[#1D1D1F]">
-                      {job.job_name}
+                      <span>{job.job_name}</span>
+                      {job.purged_at && (
+                        <span className="ml-2 rounded bg-[#EAF8EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D1D1F]">
+                          Purge complete
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 px-3 text-[#6E6E73]">
                       {job.data_source} · {job.scope}
@@ -1929,6 +1974,50 @@ export function ScorecardImporter() {
               </tbody>
             </table>
           </div>
+        ) : null}
+        <div className="flex flex-col gap-3 border-t border-black/[0.06] pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-xs text-[#6E6E73]" aria-live="polite">
+            {selectedImportJob && (
+              <>
+                {selectedImportJob.purged_at
+                  ? "This job's eligible match data has already been purged."
+                  : !selectedImportJob.purge_tracking_enabled
+                  ? 'This is an older job without exact match tracking, so it cannot be purged safely.'
+                  : selectedImportJob.status === 'pending' ||
+                    selectedImportJob.status === 'running'
+                  ? 'An active import job cannot be purged.'
+                  : selectedImportJob.purgeable_matches === 0
+                  ? 'No untouched new matches remain eligible. Matches changed after import are retained.'
+                  : `${selectedImportJob.purgeable_matches} newly created match${selectedImportJob.purgeable_matches === 1 ? '' : 'es'} eligible for deletion. Updated matches and shared players/teams are preserved.`}
+              </>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={
+              !canPurgeSelectedJob ||
+              purgeImportJobData.isPending ||
+              recalcStats.isPending
+            }
+            onClick={() => {
+              setPurgeError(null);
+              setPurgeDialogOpen(true);
+            }}
+            className="apple-btn-danger inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete imported data
+          </button>
+        </div>
+        {purgeError && (
+          <p role="alert" className="text-xs text-red-700">
+            Could not delete imported data: {purgeError}
+          </p>
+        )}
+        {purgeNotice && (
+          <p role="status" className="text-xs text-[#1D1D1F]">
+            {purgeNotice}
+          </p>
         )}
       </div>
 
@@ -2020,6 +2109,46 @@ export function ScorecardImporter() {
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={purgeDialogOpen}
+        title="Delete imported match data?"
+        message={
+          selectedImportJob
+            ? `Permanently delete the currently eligible new match data from "${selectedImportJob.job_name}" (currently ${selectedImportJob.purgeable_matches} match${selectedImportJob.purgeable_matches === 1 ? '' : 'es'}) and its scorecards. Matches changed after import, shared players and teams, and the import history record will be kept. This cannot be undone.`
+            : 'Select an eligible import job to continue.'
+        }
+        confirmLabel="Delete match data"
+        busy={purgeImportJobData.isPending || recalcStats.isPending}
+        onConfirm={async () => {
+          if (!selectedImportJob) return;
+          setPurgeError(null);
+          let deletedCount = 0;
+          try {
+            deletedCount = await purgeImportJobData.mutateAsync(
+              selectedImportJob.id
+            );
+            if (deletedCount > 0) {
+              await recalcStats.mutateAsync({ mode: 'preserve_manual' });
+            }
+            setPurgeDialogOpen(false);
+            setPurgeNotice(
+              deletedCount > 0
+                ? `Deleted ${deletedCount} match${deletedCount === 1 ? '' : 'es'} and their scorecard data. Player statistics were recalculated; import history and shared players/teams were kept.`
+                : 'No eligible matches remained to delete.'
+            );
+          } catch (error) {
+            setPurgeDialogOpen(false);
+            const message = error instanceof Error ? error.message : String(error);
+            setPurgeError(
+              deletedCount > 0
+                ? `Deleted ${deletedCount} match${deletedCount === 1 ? '' : 'es'}, but player statistics could not be recalculated: ${message}`
+                : message
+            );
+          }
+        }}
+        onCancel={() => setPurgeDialogOpen(false)}
+      />
     </div>
   );
 }

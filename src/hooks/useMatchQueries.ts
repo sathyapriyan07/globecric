@@ -1409,8 +1409,9 @@ export function useMatchImportJobs(enabled = true) {
     enabled: isSupabaseConfigured && enabled,
     queryFn: async () => {
       const sb = getSupabase();
+      let jobs: MatchImportJob[];
       try {
-        return await fetchAllPages<MatchImportJob>((from, to) =>
+        jobs = await fetchAllPages<MatchImportJob>((from, to) =>
           sb
             .from('match_import_jobs')
             .select('*')
@@ -1422,6 +1423,51 @@ export function useMatchImportJobs(enabled = true) {
         if (isMissingMatchSchema(error instanceof Error ? error.message : '')) return [];
         throw error;
       }
+      if (jobs.length === 0) return jobs;
+
+      const matchLinks = await fetchAllPages<{ import_job_id: string }>((from, to) =>
+        sb
+          .from('matches')
+          .select('import_job_id')
+          .not('import_job_id', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+      const purgeableCounts = new Map<string, number>();
+      for (const { import_job_id: jobId } of matchLinks) {
+        purgeableCounts.set(jobId, (purgeableCounts.get(jobId) ?? 0) + 1);
+      }
+
+      return jobs.map((job) => ({
+        ...job,
+        purgeable_matches: purgeableCounts.get(job.id) ?? 0,
+      }));
+    },
+  });
+}
+
+export function useDeleteMatchImportJobDataMutation() {
+  const qc = useQueryClient();
+  return useMutation<number, Error, string>({
+    mutationFn: async (jobId) => {
+      const sb = getSupabase();
+      const { data, error } = await sb.rpc('purge_match_import_job_data', {
+        p_job_id: jobId,
+      });
+      if (error) throw new Error(error.message);
+      return Number(data ?? 0);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['matches'] });
+      qc.invalidateQueries({ queryKey: ['match-scorecard'] });
+      qc.invalidateQueries({ queryKey: ['match-deliveries'] });
+      qc.invalidateQueries({ queryKey: ['match-squad'] });
+      qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: ['year-match-stats'] });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.playerMatchActivity });
+      qc.invalidateQueries({ queryKey: ['match-team-insights'] });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
     },
   });
 }
@@ -1945,6 +1991,7 @@ export function useUpsertMatchMutation() {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.scorecard(match.id) });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
 }
@@ -1983,6 +2030,7 @@ export function useUpdateTeamNameLinksMutation() {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: ['match-scorecard'] });
       qc.invalidateQueries({ queryKey: ['match-team-insights'] });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
 }
@@ -2000,6 +2048,7 @@ export function useDeleteMatchMutation() {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
 }
@@ -2100,6 +2149,7 @@ export function useSaveMatchScorecardMutation() {
       // Update match summary fields and mark stats_aggregated = false so player stats can be re-synced
       const matchPatch: Record<string, unknown> = {
         stats_aggregated: false,
+        import_job_id: null,
       };
       if (input.matchSummaryPatch) {
         if (input.matchSummaryPatch.toss_winner !== undefined) {
@@ -2323,11 +2373,12 @@ export function useSaveMatchScorecardMutation() {
 
       return input.matchId;
     },
-    onSuccess: (matchId) => {
+    onSettled: (_data, _error, input) => {
       qc.invalidateQueries({ queryKey: ['matches'] });
-      qc.invalidateQueries({ queryKey: matchQueryKeys.scorecard(matchId) });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.scorecard(input.matchId) });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
 }
@@ -3101,7 +3152,6 @@ export function useRunMatchImportJobMutation() {
       }
 
       // 2. Create job record in match_import_jobs
-      let jobId: string | null = null;
       const { data: createdJob, error: jobErr } = await sb
         .from('match_import_jobs')
         .insert({
@@ -3114,14 +3164,18 @@ export function useRunMatchImportJobMutation() {
           total_matches: input.scorecards.length,
           missing_player_mappings: missingMappingsCount,
           created_by: user?.id ?? null,
+          purge_tracking_enabled: true,
           logs,
         })
         .select('id')
         .single();
 
-      if (!jobErr && createdJob) {
-        jobId = createdJob.id;
+      if (jobErr || !createdJob) {
+        throw new Error(
+          `Unable to create the import job record: ${jobErr?.message ?? 'No job record was returned.'}`
+        );
       }
+      const jobId = createdJob.id;
 
       let imported = 0;
       let updated = 0;
@@ -3225,7 +3279,7 @@ export function useRunMatchImportJobMutation() {
             if (existingMatch) {
               const { data: upd, error: updErr } = await sb
                 .from('matches')
-                .update(matchPayload)
+                .update({ ...matchPayload, import_job_id: null })
                 .eq('id', existingMatch.id)
                 .select('id')
                 .single();
@@ -3243,7 +3297,7 @@ export function useRunMatchImportJobMutation() {
             } else {
               const { data: ins, error: insErr } = await sb
                 .from('matches')
-                .insert(matchPayload)
+                .insert({ ...matchPayload, import_job_id: jobId })
                 .select('id')
                 .single();
               if (insErr || !ins) throw new Error(insErr?.message || 'Match insert failed');
@@ -3492,21 +3546,24 @@ export function useRunMatchImportJobMutation() {
         ? 'partial'
         : 'completed';
 
-      if (jobId) {
-        await sb
-          .from('match_import_jobs')
-          .update({
-            status: finalStatus,
-            processed_matches: processed,
-            imported_matches: imported,
-            updated_matches: updated,
-            skipped_matches: skipped,
-            failed_matches: failed,
-            logs,
-            errors,
-            completed_at: new Date().toISOString(),
-          })
-          .eq('id', jobId);
+      const { error: finalizeError } = await sb
+        .from('match_import_jobs')
+        .update({
+          status: finalStatus,
+          processed_matches: processed,
+          imported_matches: imported,
+          updated_matches: updated,
+          skipped_matches: skipped,
+          failed_matches: failed,
+          logs,
+          errors,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', jobId);
+      if (finalizeError) {
+        throw new Error(
+          `Import data was processed, but the job status could not be saved: ${finalizeError.message}`
+        );
       }
 
       return {
@@ -3522,7 +3579,7 @@ export function useRunMatchImportJobMutation() {
         errors,
       };
     },
-    onSuccess: () => {
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: ['teams'] });
       qc.invalidateQueries({ queryKey: ['tournaments'] });

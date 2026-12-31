@@ -303,6 +303,7 @@ export interface CricketMatch {
   status: MatchStatus;
   stats_aggregated: boolean;
   stats_aggregated_at?: string | null;
+  import_job_id?: string | null;
   raw_metadata?: Record<string, unknown>;
   created_at?: string;
   updated_at?: string;
@@ -466,6 +467,9 @@ export interface MatchImportJob {
   logs: Array<{ timestamp: string; level: 'info' | 'warn' | 'error'; message: string }>;
   errors: Array<{ externalMatchId?: string; title?: string; message: string }>;
   created_by: string | null;
+  purge_tracking_enabled: boolean;
+  purged_at: string | null;
+  purgeable_matches: number;
   started_at: string;
   completed_at: string | null;
   created_at: string;

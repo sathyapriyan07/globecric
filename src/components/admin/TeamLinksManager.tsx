@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Link2, Search } from 'lucide-react';
+import { Check, Link2, Search } from '../ui/muiIcons';
 import {
   useMatches,
   useUpdateTeamNameLinksMutation,

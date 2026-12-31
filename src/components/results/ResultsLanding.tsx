@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, Search } from '../ui/muiIcons';
 import { sanitizeUrl } from '../../lib/constants';
 import { buildResultsUrl, type MatchLeagueInfo } from '../../lib/resultsLeague';
 import type { CricketMatch } from '../../types/database';

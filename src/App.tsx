@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Box, Container, Typography } from '@mui/material';
+import { Container, Typography } from '@mui/material';
+import { Box, Stack } from '@mui/system';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
@@ -39,7 +40,7 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <BrowserRouter>
-              <Box className="app-shell" sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', minWidth: 0, overflowX: 'clip', pb: { xs: 'calc(88px + env(safe-area-inset-bottom))', md: 0 } }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', minWidth: 0, overflowX: 'clip', pb: { xs: 'calc(88px + env(safe-area-inset-bottom))', md: 0 } }}>
                 <Navbar />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Suspense
@@ -69,9 +70,19 @@ export default function App() {
                   </Suspense>
                 </Box>
                 <Box component="footer" sx={{ mt: 6, borderTop: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
-                  <Container maxWidth="lg" sx={{ py: 2.5, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>the20twenty</Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>IPL · BBL · SA20 · MLC</Typography>
+                  <Container maxWidth="lg" sx={{ py: 2.5 }}>
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={1.5}
+                      sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+                    >
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                        the20twenty
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+                        IPL · BBL · SA20 · MLC
+                      </Typography>
+                    </Stack>
                   </Container>
                 </Box>
                 <MobileActionNavbar />

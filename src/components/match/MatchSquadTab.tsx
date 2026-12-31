@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Plane } from 'lucide-react';
+import { Plane } from '../ui/muiIcons';
 import { PillNavTabs } from '../ui/PillNavTabs';
 import {
   useMatchPlayingXIPlayers,

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { X } from './ui/muiIcons';
 import { useAuth } from '../context/AuthContext';
 import { authSchema } from '../lib/validation';
 

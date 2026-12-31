@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CalendarDays, Search, Shield, Trophy, UserRound, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Search, Shield, Trophy, UserRound, X } from '../ui/muiIcons';
 import { PlayerAvatar } from '../PlayerAvatar';
 import {
   useHomeGlobalSearch,

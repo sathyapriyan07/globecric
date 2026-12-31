@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Download, Search, X } from 'lucide-react';
+import { Download, Search, X } from '../ui/muiIcons';
 import { useUpsertTeamMutation } from '../../hooks/useQueries';
 import { fetchWikipediaLeagueTeams } from '../../lib/wikipediaLeagueTeams';
 import { searchWikipediaArticles, type WikipediaSearchResult } from '../../lib/wikipediaPlayerInfo';

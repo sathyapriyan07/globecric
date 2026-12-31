@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, CheckCircle2, Download, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, Loader2 } from '../ui/muiIcons';
 import {
   fetchFromProviderProxy,
   useRunMatchImportJobMutation,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from '../components/ui/muiIcons';
 import { Link } from 'react-router-dom';
 import {
   Alert,

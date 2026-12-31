@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, FileArchive, FileSpreadsheet, Info } from 'lucide-react';
+import { Download, FileArchive, FileSpreadsheet, Info } from '../ui/muiIcons';
 import { ALL_CSV_DATASETS } from '../../lib/downloaderApi';
 import { getCompetitionDisplayFormat, getDisplayCompetitionName } from '../../lib/resultsLeague';
 import type { CsvDatasetKey, DownloaderSettings, ExtractedScorecard } from '../../types/downloader';

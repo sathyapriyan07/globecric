@@ -1,5 +1,5 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, Edit3, Flag, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Edit3, Flag, Plus, Search, Trash2, Upload, X } from '../ui/muiIcons';
 import {
   uploadAssetImage,
   useDeleteNationalityFlagMutation,

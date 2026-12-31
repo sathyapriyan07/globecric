@@ -9,7 +9,7 @@ import {
   Square,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../ui/muiIcons';
 import { parseUrlsFromFile, parseUrlsFromText } from '../../lib/downloaderApi';
 import type { QueueItem } from '../../types/downloader';
 

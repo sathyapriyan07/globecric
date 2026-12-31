@@ -1,4 +1,4 @@
-import { Database } from 'lucide-react';
+import { Database } from './ui/muiIcons';
 
 export function SetupBanner() {
   return (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, Search, Trash2 } from 'lucide-react';
+import { Download, Search, Trash2 } from '../ui/muiIcons';
 import { getCompetitionDisplayFormat, getDisplayCompetitionName } from '../../lib/resultsLeague';
 import type { HistoryEntry } from '../../types/downloader';
 

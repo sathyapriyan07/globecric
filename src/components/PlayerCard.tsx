@@ -1,6 +1,6 @@
 import { memo, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Lock, Plane, X } from 'lucide-react';
+import { BarChart3, Lock, Plane, X } from './ui/muiIcons';
 import { sanitizeUrl } from '../lib/constants';
 import type { Player } from '../types/database';
 import { PlayerRoleStats } from './PlayerRoleStats';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDownUp, ArrowRight, RefreshCw, Search } from 'lucide-react';
+import { ArrowDownUp, ArrowRight, RefreshCw, Search } from '../components/ui/muiIcons';
 import { Alert, Box, Button, Container, InputAdornment, MenuItem, Skeleton, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { PlayerCard } from '../components/PlayerCard';
 import { PlayerStatsModal } from '../components/PlayerStatsModal';

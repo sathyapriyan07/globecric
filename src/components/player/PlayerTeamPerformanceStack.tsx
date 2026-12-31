@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from '../ui/muiIcons';
 import type { CSSProperties } from 'react';
 import { PillNavTabs } from '../ui/PillNavTabs';
 import { formatPlayerTeamSeasons } from '../../lib/playerTeamSeasons';

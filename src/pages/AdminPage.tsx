@@ -15,7 +15,7 @@ import {
   Trophy,
   Upload,
   Users,
-} from 'lucide-react';
+} from '../components/ui/muiIcons';
 import { AdminDashboard } from '../components/admin/AdminDashboard';
 import { DataExporter } from '../components/admin/DataExporter';
 import { LeaguesManager } from '../components/admin/LeaguesManager';

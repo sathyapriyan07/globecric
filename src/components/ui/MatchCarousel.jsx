@@ -1,7 +1,7 @@
 'use client';
 
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Command, Grip, Image, Layers, Timer } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Command, Grip, Image, Layers, Timer } from './muiIcons';
 
 import './MatchCarousel.css';
 

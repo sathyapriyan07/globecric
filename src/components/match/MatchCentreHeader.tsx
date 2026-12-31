@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Box, Stack } from '@mui/system';
+import { Button, Link as MuiLink, Tab, Tabs, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import { ArrowLeft } from '../ui/muiIcons';
 import { sanitizeUrl } from '../../lib/constants';
 
 export interface MatchHeaderTeam {
@@ -19,7 +21,8 @@ function MatchTeamMark({ team }: { team: MatchHeaderTeam }) {
 
   if (logo && !failed) {
     return (
-      <img
+      <Box
+        component="img"
         src={logo}
         alt=""
         aria-hidden="true"
@@ -27,19 +30,29 @@ function MatchTeamMark({ team }: { team: MatchHeaderTeam }) {
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="h-9 w-9 shrink-0 object-contain sm:h-11 sm:w-11"
+        sx={{ width: { xs: 36, sm: 44 }, height: { xs: 36, sm: 44 }, flexShrink: 0, objectFit: 'contain' }}
       />
     );
   }
 
   return (
-    <span
+    <Box
+      component="span"
       aria-hidden="true"
-      className="grid h-9 w-9 shrink-0 place-items-center text-[10px] font-semibold text-white sm:h-11 sm:w-11"
-      style={{ backgroundColor: team.color || '#073B2D' }}
+      sx={{
+        display: 'grid',
+        width: { xs: 36, sm: 44 },
+        height: { xs: 36, sm: 44 },
+        flexShrink: 0,
+        placeItems: 'center',
+        bgcolor: team.color || 'primary.main',
+        color: 'common.white',
+        fontSize: 10,
+        fontWeight: 600,
+      }}
     >
       {team.shortCode.slice(0, 4)}
-    </span>
+    </Box>
   );
 }
 
@@ -50,41 +63,58 @@ function MatchTeamScore({
   team: MatchHeaderTeam;
   align: 'left' | 'right';
 }) {
+  const textAlign = align === 'right' ? 'right' : 'left';
+  const scoreTextAlign = align === 'right' ? 'left' : 'right';
   const teamDetails = (
-    <div className={`min-w-0 ${align === 'right' ? 'text-right' : 'text-left'}`}>
+    <Box sx={{ minWidth: 0, textAlign }}>
       {team.href ? (
-        <Link
+        <MuiLink
+          component={RouterLink}
           to={team.href}
-          className="block truncate text-xs text-[#526158] hover:text-[#073B2D] hover:underline dark:text-[#A9B2AB] dark:hover:text-white sm:text-sm"
+          underline="hover"
+          color="text.secondary"
+          sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: { xs: 12, sm: 14 } }}
         >
           {team.name}
-        </Link>
+        </MuiLink>
       ) : (
-        <span className="block truncate text-xs text-[#526158] dark:text-[#A9B2AB] sm:text-sm">
+        <Typography noWrap color="text.secondary" sx={{ fontSize: { xs: 12, sm: 14 } }}>
           {team.name}
-        </span>
+        </Typography>
       )}
-      <span className="block truncate text-[11px] font-semibold text-[#1B2822] dark:text-[#F0F2EF] sm:text-xs">
+      <Typography noWrap sx={{ fontSize: { xs: 11, sm: 12 }, fontWeight: 600 }}>
         {team.shortCode}
-      </span>
-    </div>
+      </Typography>
+    </Box>
   );
 
   const teamScore = (
-    <div className={`shrink-0 ${align === 'right' ? 'text-left' : 'text-right'}`}>
-      <div className="whitespace-nowrap font-sans tabular-nums text-xl font-semibold leading-6 text-[#1B2822] dark:text-[#F0F2EF] sm:text-2xl">
+    <Box sx={{ flexShrink: 0, textAlign: scoreTextAlign }}>
+      <Typography
+        sx={{
+          whiteSpace: 'nowrap',
+          fontSize: { xs: 20, sm: 24 },
+          lineHeight: 1.25,
+          fontWeight: 600,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
         {team.score}
-      </div>
+      </Typography>
       {team.overs && (
-        <div className="mt-1 whitespace-nowrap text-[10px] text-[#78827B] dark:text-[#A9B2AB]">
+        <Typography color="text.secondary" sx={{ mt: 0.25, whiteSpace: 'nowrap', fontSize: 10 }}>
           {team.overs}
-        </div>
+        </Typography>
       )}
-    </div>
+    </Box>
   );
 
   return (
-    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <Stack
+      direction="row"
+      spacing={{ xs: 1, sm: 1.5 }}
+      sx={{ minWidth: 0, alignItems: 'center' }}
+    >
       {align === 'left' ? (
         <>
           <MatchTeamMark team={team} />
@@ -98,7 +128,7 @@ function MatchTeamScore({
           <MatchTeamMark team={team} />
         </>
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -112,24 +142,37 @@ export function MatchBreadcrumb({
   matchOrdinal: string;
 }) {
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-xs">
-      <Link
+    <Box
+      component="nav"
+      aria-label="Breadcrumb"
+      sx={{ display: 'flex', minWidth: 0, alignItems: 'center', gap: 1 }}
+    >
+      <Button
+        component={RouterLink}
         to={seriesHref}
-        className="inline-flex shrink-0 items-center gap-1 text-[#526158] hover:text-[#073B2D] dark:text-[#A9B2AB] dark:hover:text-white"
+        size="small"
+        color="inherit"
+        startIcon={<ArrowLeft aria-hidden="true" />}
+        sx={{ minWidth: 0, px: 0, color: 'text.secondary', fontSize: 12, '&:hover': { color: 'primary.main', bgcolor: 'transparent' } }}
       >
-        <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
         Results
-      </Link>
-      <span aria-hidden="true" className="text-[#A0AAA2]">/</span>
-      <Link
+      </Button>
+      <Typography aria-hidden="true" color="text.disabled" variant="caption">/</Typography>
+      <MuiLink
+        component={RouterLink}
         to={seriesHref}
-        className="min-w-0 truncate text-[#526158] hover:text-[#073B2D] hover:underline dark:text-[#A9B2AB] dark:hover:text-white"
+        underline="hover"
+        color="text.secondary"
+        noWrap
+        sx={{ minWidth: 0, fontSize: 12 }}
       >
         {seriesLabel || 'Match Centre'}
-      </Link>
-      <span aria-hidden="true" className="text-[#A0AAA2]">/</span>
-      <span className="shrink-0 text-[#78827B] dark:text-[#A9B2AB]">{matchOrdinal}</span>
-    </nav>
+      </MuiLink>
+      <Typography aria-hidden="true" color="text.disabled" variant="caption">/</Typography>
+      <Typography noWrap color="text.secondary" sx={{ flexShrink: 0, fontSize: 12 }}>
+        {matchOrdinal}
+      </Typography>
+    </Box>
   );
 }
 
@@ -141,13 +184,26 @@ export function TeamScoreComparison({
   awayTeam: MatchHeaderTeam;
 }) {
   return (
-    <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)_24px_minmax(0,1fr)] items-center gap-2 border-y border-[#E1E5E1] py-4 dark:border-white/10 sm:gap-4 sm:py-5">
+    <Box
+      sx={{
+        display: 'grid',
+        minWidth: 0,
+        gridTemplateColumns: 'minmax(0, 1fr) 24px minmax(0, 1fr)',
+        alignItems: 'center',
+        gap: { xs: 1, sm: 2 },
+        mt: 1.5,
+        py: { xs: 2, sm: 2.5 },
+        borderTop: 1,
+        borderBottom: 1,
+        borderColor: 'divider',
+      }}
+    >
       <MatchTeamScore team={homeTeam} align="left" />
-      <span className="text-center text-[10px] font-medium text-[#78827B] dark:text-[#A9B2AB]">
+      <Typography align="center" color="text.secondary" sx={{ fontSize: 10, fontWeight: 500 }}>
         vs
-      </span>
+      </Typography>
       <MatchTeamScore team={awayTeam} align="right" />
-    </div>
+    </Box>
   );
 }
 
@@ -155,9 +211,13 @@ export function MatchResult({ result }: { result: string }) {
   if (!result) return null;
 
   return (
-    <p className="mt-3 text-center text-sm font-medium text-[#073B2D] dark:text-[#C7D9CE]">
+    <Typography
+      color="primary.main"
+      align="center"
+      sx={{ mt: 1.5, fontSize: 14, fontWeight: 500 }}
+    >
       {result}
-    </p>
+    </Typography>
   );
 }
 
@@ -187,41 +247,59 @@ export function MatchHeader({
   awayTeam: MatchHeaderTeam;
 }) {
   return (
-    <header className="border-b border-[#E1E5E1] bg-[#F5F6F3] py-4 dark:border-white/10 dark:bg-[#111312] sm:py-5">
-      <div className="mx-auto max-w-7xl px-3 sm:px-6">
+    <Box
+      component="header"
+      sx={{
+        borderBottom: 1,
+        borderColor: 'divider',
+        bgcolor: 'background.default',
+        py: { xs: 2, sm: 2.5 },
+      }}
+    >
+      <Box sx={{ width: '100%', maxWidth: 1280, mx: 'auto', px: { xs: 1.5, sm: 3 } }}>
         <MatchBreadcrumb
           seriesLabel={seriesLabel}
           seriesHref={seriesHref}
           matchOrdinal={matchOrdinal}
         />
-        <h1 className="sr-only">
+        <Typography component="h1" sx={{ position: 'absolute', width: '1px', height: '1px', p: 0, m: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>
           {matchOrdinal}: {homeTeam.name} vs {awayTeam.name}
-        </h1>
+        </Typography>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[#526158] dark:text-[#A9B2AB]">
-              {seriesLabel}
-              {stage ? ` · ${stage}` : ''}
-            </p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[#526158] dark:text-[#A9B2AB]">
+        <Stack direction="row" spacing={2} sx={{ mt: 2, alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography noWrap color="text.secondary" sx={{ minWidth: 0, fontSize: 12, fontWeight: 500 }}>
+            {seriesLabel}
+            {stage ? ` · ${stage}` : ''}
+          </Typography>
+          <Stack direction="row" spacing={0.75} sx={{ flexShrink: 0, alignItems: 'center' }}>
             {status === 'Live' && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#B44B39]" aria-hidden="true" />
+              <Box aria-hidden="true" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'error.main' }} />
             )}
-            {status}
-          </span>
-        </div>
+            <Typography color="text.secondary" sx={{ fontSize: 11, fontWeight: 500 }}>
+              {status}
+            </Typography>
+          </Stack>
+        </Stack>
 
         <TeamScoreComparison homeTeam={homeTeam} awayTeam={awayTeam} />
         <MatchResult result={result} />
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-[#78827B] dark:text-[#A9B2AB]">
-          {date && <span>{date}</span>}
-          {time && <span>{time}</span>}
-          {venue && <span className="text-center">{venue}</span>}
-        </div>
-      </div>
-    </header>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            mt: 1,
+            color: 'text.secondary',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            '& > *': { fontSize: 12 },
+          }}
+        >
+          {date && <Typography>{date}</Typography>}
+          {time && <Typography>{time}</Typography>}
+          {venue && <Typography align="center">{venue}</Typography>}
+        </Stack>
+      </Box>
+    </Box>
   );
 }
 
@@ -241,47 +319,28 @@ export function MatchTabs({
   onSelectionChange: (key: MatchCentreTab) => void;
 }) {
   return (
-    <div
-      role="tablist"
+    <Tabs
+      value={selectedKey}
+      onChange={(_, value: MatchCentreTab) => onSelectionChange(value)}
+      variant="fullWidth"
       aria-label="Match sections"
-      className="grid grid-cols-3 border-b border-[#E1E5E1] dark:border-white/10"
+      sx={{
+        minHeight: 40,
+        borderBottom: 1,
+        borderColor: 'divider',
+        '& .MuiTab-root': { minHeight: 40, px: 1, fontSize: 12 },
+        '& .MuiTabs-indicator': { height: 2 },
+      }}
     >
       {MATCH_TABS.map((tab) => (
-        <button
+        <Tab
           key={tab.key}
-          type="button"
-          role="tab"
+          value={tab.key}
+          label={tab.label}
           id={`match-tab-${tab.key}`}
-          aria-selected={selectedKey === tab.key}
           aria-controls={`match-panel-${tab.key}`}
-          tabIndex={selectedKey === tab.key ? 0 : -1}
-          onClick={() => onSelectionChange(tab.key)}
-          onKeyDown={(event) => {
-            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-            event.preventDefault();
-            const currentIndex = MATCH_TABS.findIndex((item) => item.key === selectedKey);
-            const nextIndex =
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? MATCH_TABS.length - 1
-                  : (currentIndex +
-                      (event.key === 'ArrowRight' ? 1 : MATCH_TABS.length - 1)) %
-                    MATCH_TABS.length;
-            const nextTab = MATCH_TABS[nextIndex];
-            if (!nextTab) return;
-            onSelectionChange(nextTab.key);
-            document.getElementById(`match-tab-${nextTab.key}`)?.focus();
-          }}
-          className={`min-h-10 border-b-2 px-2 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#073B2D] sm:min-h-11 sm:text-sm ${
-            selectedKey === tab.key
-              ? 'border-[#073B2D] text-[#073B2D] dark:border-[#B7D1BF] dark:text-[#D3E5D8]'
-              : 'border-transparent text-[#78827B] hover:text-[#1B2822] dark:text-[#A9B2AB] dark:hover:text-white'
-          }`}
-        >
-          {tab.label}
-        </button>
+        />
       ))}
-    </div>
+    </Tabs>
   );
 }

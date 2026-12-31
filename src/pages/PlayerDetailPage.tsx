@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { Award, ChevronLeft, ChevronRight, ExternalLink } from '../components/ui/muiIcons';
 import { Alert, Box, Button, Container, Skeleton, Typography } from '@mui/material';
 import { NationalityFlag } from '../components/NationalityFlag';
 import { expandPlayerStyleLabel } from '../components/PlayerRoleStats';

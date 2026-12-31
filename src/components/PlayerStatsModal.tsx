@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, X } from 'lucide-react';
+import { ArrowUpRight, X } from './ui/muiIcons';
 import { Link } from 'react-router-dom';
 import { getAvailablePlayerFormats, getPlayerFormatStats } from '../lib/formatStats';
 import type { CricketFormat, Player } from '../types/database';

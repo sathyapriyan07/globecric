@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { X } from 'lucide-react';
+import { X } from '../ui/muiIcons';
 
 interface PlayerCardImageCropperProps {
   file: File;

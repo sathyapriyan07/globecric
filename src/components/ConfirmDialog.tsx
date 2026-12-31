@@ -1,4 +1,4 @@
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, X } from './ui/muiIcons';
 
 interface ConfirmDialogProps {
   open: boolean;

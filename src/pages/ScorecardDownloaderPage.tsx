@@ -7,7 +7,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Settings,
-} from 'lucide-react';
+} from '../components/ui/muiIcons';
 import { DownloaderDashboardSection } from '../components/downloader/DownloaderDashboardSection';
 import { DownloaderHistorySection } from '../components/downloader/DownloaderHistorySection';
 import { DownloaderQueueSection } from '../components/downloader/DownloaderQueueSection';

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '../ui/muiIcons';
 import { useTheme } from '../../context/ThemeContext';
 import { PlayerAvatar } from '../PlayerAvatar';
 import { SpotlightCard } from '../ui/SpotlightCard';

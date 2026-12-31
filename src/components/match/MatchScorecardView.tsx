@@ -11,7 +11,7 @@ import {
   Info,
   MapPin,
   Trophy,
-} from 'lucide-react';
+} from '../ui/muiIcons';
 import { MatchHeader, MatchTabs, type MatchCentreTab } from './MatchCentreHeader';
 import {
   useMatchDeliveries,

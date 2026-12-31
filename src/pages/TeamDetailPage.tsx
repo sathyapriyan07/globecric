@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from '../components/ui/muiIcons';
 import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';

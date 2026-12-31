@@ -1,4 +1,4 @@
-import { ArrowRight, Download, FileSpreadsheet, RotateCcw } from 'lucide-react';
+import { ArrowRight, Download, FileSpreadsheet, RotateCcw } from '../ui/muiIcons';
 import { getCompetitionDisplayFormat, getDisplayCompetitionName } from '../../lib/resultsLeague';
 import type { DownloaderStats, HistoryEntry } from '../../types/downloader';
 

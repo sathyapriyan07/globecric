@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box, Button, Container, Tab, Tabs, Typography } from '@mui/material';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '../components/ui/muiIcons';
 import { GlobalSearch } from '../components/home/GlobalSearch';
 import {
   ArchiveOverviewSection,

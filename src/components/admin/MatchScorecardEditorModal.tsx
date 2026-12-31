@@ -9,7 +9,7 @@ import {
   Plus,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../ui/muiIcons';
 import {
   useMatchScorecard,
   useRecalculatePlayerStatsMutation,

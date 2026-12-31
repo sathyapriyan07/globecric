@@ -9,7 +9,7 @@ import {
   MapPin,
   Search,
   Trophy,
-} from 'lucide-react';
+} from '../components/ui/muiIcons';
 import { MatchResultCard } from '../components/MatchResultCard';
 import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
 import { SeasonLeaderboards } from '../components/results/SeasonLeaderboards';

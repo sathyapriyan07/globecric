@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '../components/ui/muiIcons';
 import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
 import { MatchScorecardView } from '../components/match/MatchScorecardView';
 import { useMatchScorecard } from '../hooks/useMatchQueries';

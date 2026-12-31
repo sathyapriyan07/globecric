@@ -17,7 +17,7 @@ import {
   Upload,
   UserPlus,
   X,
-} from 'lucide-react';
+} from '../ui/muiIcons';
 import * as XLSX from 'xlsx';
 import {
   fetchFromProviderProxy,

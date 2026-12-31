@@ -1463,6 +1463,7 @@ export function useDeleteMatchImportJobDataMutation() {
       qc.invalidateQueries({ queryKey: ['match-deliveries'] });
       qc.invalidateQueries({ queryKey: ['match-squad'] });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
       qc.invalidateQueries({ queryKey: ['year-match-stats'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.playerMatchActivity });
       qc.invalidateQueries({ queryKey: ['match-team-insights'] });
@@ -1687,6 +1688,100 @@ export interface PlayerMatchScoreEntry {
   bowlingWicketEntries: Array<
     MatchBatting & { innings: MatchInnings | null; battingStyle: string | null }
   >;
+}
+
+export interface PlayerBattingDeliveryStats {
+  ballsFaced: number;
+  dotBalls: number;
+  overs: Record<number, PlayerBattingPhaseStats>;
+}
+
+export interface PlayerBattingPhaseStats {
+  runs: number;
+  ballsFaced: number;
+  dotBalls: number;
+  fours: number;
+  sixes: number;
+  dismissals: number;
+}
+
+export function usePlayerBattingDeliveryStats(playerId?: string) {
+  return useQuery<Map<string, PlayerBattingDeliveryStats>>({
+    queryKey: ['player-batting-delivery-stats', playerId],
+    enabled: isSupabaseConfigured && Boolean(playerId),
+    queryFn: async () => {
+      if (!playerId) return new Map();
+      const sb = getSupabase();
+      type DeliveryRow = Pick<
+        MatchDelivery,
+        | 'id'
+        | 'match_id'
+        | 'over_number'
+        | 'runs_batter'
+        | 'extras_type'
+        | 'is_wicket'
+        | 'player_out_name'
+        | 'batter_name'
+      >;
+      let deliveries: DeliveryRow[];
+      try {
+        deliveries = await fetchAllPages<DeliveryRow>((from, to) =>
+          sb
+            .from('match_deliveries')
+            .select('id, match_id, over_number, runs_batter, extras_type, is_wicket, player_out_name, batter_name')
+            .eq('batter_player_id', playerId)
+            .order('match_id', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to)
+        );
+      } catch (error) {
+        if (isMissingMatchSchema(error instanceof Error ? error.message : String(error))) {
+          return new Map();
+        }
+        throw error;
+      }
+
+      const stats = new Map<string, PlayerBattingDeliveryStats>();
+      for (const delivery of deliveries) {
+        const matchStats = stats.get(delivery.match_id) ?? {
+          ballsFaced: 0,
+          dotBalls: 0,
+          overs: {},
+        };
+        const overStats = matchStats.overs[delivery.over_number] ?? {
+          runs: 0,
+          ballsFaced: 0,
+          dotBalls: 0,
+          fours: 0,
+          sixes: 0,
+          dismissals: 0,
+        };
+        const batterRuns = Number(delivery.runs_batter) || 0;
+        overStats.runs += batterRuns;
+        if (batterRuns === 4) overStats.fours += 1;
+        if (batterRuns === 6) overStats.sixes += 1;
+        if (
+          delivery.is_wicket &&
+          String(delivery.player_out_name ?? '').trim().toLowerCase() ===
+            String(delivery.batter_name ?? '').trim().toLowerCase()
+        ) {
+          overStats.dismissals += 1;
+        }
+        const isWide = String(delivery.extras_type ?? '').toLowerCase().includes('wide');
+        if (!isWide) {
+          matchStats.ballsFaced += 1;
+          overStats.ballsFaced += 1;
+          if (batterRuns === 0) {
+            matchStats.dotBalls += 1;
+            overStats.dotBalls += 1;
+          }
+        }
+        matchStats.overs[delivery.over_number] = overStats;
+        stats.set(delivery.match_id, matchStats);
+      }
+      return stats;
+    },
+  });
 }
 
 export function usePlayerMatchScores(playerId?: string, enabled = true) {
@@ -2048,6 +2143,7 @@ export function useDeleteMatchMutation() {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
@@ -2378,6 +2474,7 @@ export function useSaveMatchScorecardMutation() {
       qc.invalidateQueries({ queryKey: matchQueryKeys.scorecard(input.matchId) });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
     },
   });
@@ -3586,6 +3683,7 @@ export function useRunMatchImportJobMutation() {
       qc.invalidateQueries({ queryKey: ['players'] });
       qc.invalidateQueries({ queryKey: ['player'] });
       qc.invalidateQueries({ queryKey: ['player-match-scores'] });
+      qc.invalidateQueries({ queryKey: ['player-batting-delivery-stats'] });
       qc.invalidateQueries({ queryKey: ['match-import-existing-keys'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.importJobs });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });

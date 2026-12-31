@@ -11,7 +11,12 @@ import {
   type PlayerTeamPerformance,
 } from '../components/player/PlayerTeamPerformanceStack';
 import { PillNavTabs } from '../components/ui/PillNavTabs';
-import { usePlayerMatchScores, type PlayerMatchScoreEntry } from '../hooks/useMatchQueries';
+import {
+  usePlayerBattingDeliveryStats,
+  usePlayerMatchScores,
+  type PlayerBattingPhaseStats,
+  type PlayerMatchScoreEntry,
+} from '../hooks/useMatchQueries';
 import { useLeagues, usePlayerById } from '../hooks/useQueries';
 import { DEFAULT_PLAYER_CARD_IMAGE, ROLE_META, sanitizeUrl } from '../lib/constants';
 import { getAvailablePlayerFormats, getPlayerFormatStats } from '../lib/formatStats';
@@ -975,6 +980,8 @@ export function PlayerDetailPage() {
     isLoading: isMatchScoresLoading,
     isError: isMatchScoresError,
   } = usePlayerMatchScores(id);
+  const { data: battingDeliveryStats = new Map(), isLoading: isBattingDeliveryStatsLoading } =
+    usePlayerBattingDeliveryStats(id);
   const { data: leagues = [] } = useLeagues();
   const [selectedFormat, setSelectedFormat] = useState<CricketFormat>('T20');
   const [selectedCareerStatsKey, setSelectedCareerStatsKey] = useState<string | null>(null);
@@ -1014,6 +1021,103 @@ export function PlayerDetailPage() {
     () => matchScores.filter((entry) => entry.match.format === activeFormat),
     [matchScores, activeFormat]
   );
+  const formatDeliveryStats = useMemo(() => {
+    let ballsFaced = 0;
+    let dotBalls = 0;
+    const expectedEntries = formatMatchScores.filter((entry) =>
+        entry.battingEntries.some(
+          (batting) => !batting.did_not_bat && !batting.innings?.super_over
+        )
+      );
+    for (const entry of expectedEntries) {
+      const stats = battingDeliveryStats.get(entry.match.id);
+      if (!stats) continue;
+      ballsFaced += stats.ballsFaced;
+      dotBalls += stats.dotBalls;
+    }
+    return {
+      ballsFaced,
+      dotBalls,
+      hasDeliveryData:
+        expectedEntries.length > 0 &&
+        expectedEntries.every((entry) => battingDeliveryStats.has(entry.match.id)),
+    };
+  }, [battingDeliveryStats, formatMatchScores]);
+  const formatBattingEntries = useMemo(
+    () =>
+      formatMatchScores.flatMap((entry) =>
+        entry.battingEntries.filter(
+          (batting) => !batting.did_not_bat && !batting.innings?.super_over
+        )
+      ),
+    [formatMatchScores]
+  );
+  const battingPhaseDefinitions =
+    activeFormat === 'T10'
+      ? [
+          { key: 'powerplay', label: 'Powerplay', overs: '1–3', firstOver: 0, lastOver: 2 },
+          { key: 'middle', label: 'Middle Overs', overs: '4–7', firstOver: 3, lastOver: 6 },
+          { key: 'death', label: 'Death Overs', overs: '8–10', firstOver: 7, lastOver: 9 },
+        ]
+      : activeFormat === 'ODI'
+        ? [
+            { key: 'powerplay', label: 'Powerplay', overs: '1–10', firstOver: 0, lastOver: 9 },
+            { key: 'middle', label: 'Middle Overs', overs: '11–40', firstOver: 10, lastOver: 39 },
+            { key: 'death', label: 'Death Overs', overs: '41–50', firstOver: 40, lastOver: 49 },
+          ]
+        : activeFormat === 'T20' || activeFormat === 'T20I'
+          ? [
+              { key: 'powerplay', label: 'Powerplay', overs: '1–6', firstOver: 0, lastOver: 5 },
+              { key: 'middle', label: 'Middle Overs', overs: '7–15', firstOver: 6, lastOver: 14 },
+              { key: 'death', label: 'Death Overs', overs: '16–20', firstOver: 15, lastOver: 19 },
+            ]
+          : [];
+  const formatPhaseStats = useMemo(() => {
+    const totals = new Map<string, PlayerBattingPhaseStats>();
+    for (const phase of battingPhaseDefinitions) {
+      totals.set(phase.key, {
+        runs: 0,
+        ballsFaced: 0,
+        dotBalls: 0,
+        fours: 0,
+        sixes: 0,
+        dismissals: 0,
+      });
+    }
+    const expectedEntries = formatMatchScores.filter((entry) =>
+      entry.battingEntries.some(
+        (batting) => !batting.did_not_bat && !batting.innings?.super_over
+      )
+    );
+    const hasDeliveryData =
+      expectedEntries.length > 0 &&
+      expectedEntries.every((entry) => battingDeliveryStats.has(entry.match.id));
+    for (const entry of expectedEntries) {
+      const matchStats = battingDeliveryStats.get(entry.match.id);
+      if (!matchStats) continue;
+      for (const phase of battingPhaseDefinitions) {
+        const total = totals.get(phase.key);
+        if (!total) continue;
+        for (let over = phase.firstOver; over <= phase.lastOver; over += 1) {
+          const overStats = matchStats.overs[over];
+          if (!overStats) continue;
+          total.runs += overStats.runs;
+          total.ballsFaced += overStats.ballsFaced;
+          total.dotBalls += overStats.dotBalls;
+          total.fours += overStats.fours;
+          total.sixes += overStats.sixes;
+          total.dismissals += overStats.dismissals;
+        }
+      }
+    }
+    return {
+      hasDeliveryData,
+      phases: battingPhaseDefinitions.map((phase) => ({
+        ...phase,
+        stats: totals.get(phase.key)!,
+      })),
+    };
+  }, [battingDeliveryStats, battingPhaseDefinitions, formatMatchScores]);
 
   const matchFilterOptions = useMemo(() => {
     const competitions = new Map<string, string>();
@@ -1637,6 +1741,38 @@ export function PlayerDetailPage() {
         surface="solid"
       />
     ) : null;
+  const overviewFormatStats = getPlayerFormatStats(player, activeFormat);
+  const overviewBoundaryCount = overviewFormatStats.fours + overviewFormatStats.sixes;
+  const overviewBoundaryRuns = overviewFormatStats.fours * 4 + overviewFormatStats.sixes * 6;
+  const overviewDucks = formatBattingEntries.filter(
+    (batting) => !batting.is_not_out && Number(batting.runs) === 0
+  ).length;
+  const overviewDotBallPercentage =
+    !isBattingDeliveryStatsLoading &&
+    formatDeliveryStats.hasDeliveryData &&
+    formatDeliveryStats.ballsFaced > 0
+      ? `${((formatDeliveryStats.dotBalls / formatDeliveryStats.ballsFaced) * 100).toFixed(1)}%`
+      : '—';
+  const overviewBoundaryPercentage =
+    overviewFormatStats.runs > 0
+      ? `${((overviewBoundaryRuns / overviewFormatStats.runs) * 100).toFixed(1)}%`
+      : '—';
+  const overviewBallsPerBoundary =
+    formatDeliveryStats.hasDeliveryData &&
+    formatDeliveryStats.ballsFaced > 0 &&
+    overviewBoundaryCount > 0
+      ? (formatDeliveryStats.ballsFaced / overviewBoundaryCount).toFixed(1)
+      : '—';
+  const renderOverviewStatGrid = (items: Array<{ label: string; value: string }>) => (
+    <div className="grid grid-cols-4 [&>div]:border-b [&>div]:border-r [&>div]:border-black/[0.08] [&>div:nth-child(4n)]:border-r-0 [&>div:nth-last-child(-n+4)]:border-b-0 dark:[&>div]:border-white/[0.1]">
+      {items.map((item) => (
+        <div key={item.label} className="flex min-h-[68px] flex-col items-center justify-center gap-1 px-2 py-2 text-center">
+          <span className="text-[10px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">{item.label}</span>
+          <span className="text-base font-semibold tabular-nums text-[#1D1D1F] dark:text-[#F5F5F7]">{item.value}</span>
+        </div>
+      ))}
+    </div>
+  );
 
   const playerDetailTabs = [
     { key: 'overview', label: 'Overview' },
@@ -1767,6 +1903,59 @@ export function PlayerDetailPage() {
       {activePageTab === 'overview' && (
         <section className="space-y-5">
           {playerBio.trim() && <section className="border-b border-border pb-5"><h2 className="mb-2 text-xs font-bold">Biography</h2><p className={`text-left text-xs leading-snug text-muted-foreground ${isBiographyExpanded ? '' : 'line-clamp-3'}`}>{playerBio.trim()}</p><button type="button" onClick={() => setIsBiographyExpanded((expanded) => !expanded)} className="mt-1 text-xs font-semibold text-primary hover:underline">{isBiographyExpanded ? 'View less' : 'View more'}</button></section>}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                Overall Stats <span className="ml-1 text-xs font-medium text-[#6E6E73] dark:text-[#A1A1AA]">{activeFormat}</span>
+              </h2>
+              {FormatSelector}
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <h3 className="px-1 text-[10px] font-semibold uppercase tracking-wide text-[#6E6E73] dark:text-[#A1A1AA]">Batting</h3>
+                {renderOverviewStatGrid([
+                  { label: 'Matches', value: String(overviewFormatStats.matches) },
+                  { label: 'Innings', value: String(overviewFormatStats.innings) },
+                  { label: 'Runs', value: String(overviewFormatStats.runs) },
+                  { label: 'Average', value: overviewFormatStats.avg.toFixed(2) },
+                  { label: 'Strike Rate', value: overviewFormatStats.strike_rate.toFixed(2) },
+                  { label: 'Highest', value: overviewFormatStats.highest },
+                  { label: '50s', value: String(overviewFormatStats.fifties) },
+                  { label: '100s', value: String(overviewFormatStats.hundreds) },
+                  { label: '4s', value: String(overviewFormatStats.fours) },
+                  { label: '6s', value: String(overviewFormatStats.sixes) },
+                  { label: 'Not Outs', value: String(overviewFormatStats.not_outs) },
+                  {
+                    label: 'Ducks',
+                    value:
+                      isMatchScoresLoading ||
+                      isMatchScoresError ||
+                      (overviewFormatStats.innings > 0 && formatBattingEntries.length === 0)
+                        ? '—'
+                        : String(overviewDucks),
+                  },
+                  {
+                    label: 'Balls Faced',
+                    value: formatDeliveryStats.hasDeliveryData
+                      ? String(formatDeliveryStats.ballsFaced)
+                      : '—',
+                  },
+                  { label: 'Dot Ball %', value: overviewDotBallPercentage },
+                  { label: 'Boundary %', value: overviewBoundaryPercentage },
+                  { label: 'Balls / Boundary', value: overviewBallsPerBoundary },
+                ])}
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="px-1 text-[10px] font-semibold uppercase tracking-wide text-[#6E6E73] dark:text-[#A1A1AA]">Bowling</h3>
+                {renderOverviewStatGrid([
+                  { label: 'Wickets', value: String(overviewFormatStats.wickets) },
+                  { label: 'Average', value: overviewFormatStats.bowling_avg.toFixed(2) },
+                  { label: 'Economy', value: overviewFormatStats.economy.toFixed(2) },
+                  { label: 'Best', value: overviewFormatStats.best_bowling },
+                ])}
+              </div>
+            </div>
+          </section>
           {assignedTeams.length > 0 && <PlayerTeamSeasonStack teams={assignedTeams} />}
         </section>
       )}
@@ -1795,6 +1984,85 @@ export function PlayerDetailPage() {
               teams={leaguePerformanceGroups}
               contextLabel="league"
             />
+          )}
+          {battingPhaseDefinitions.length > 0 && (
+            <section className="space-y-2 pt-2">
+              <div>
+                <h3 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  Batting phase statistics
+                </h3>
+                <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
+                  Analyse performance by innings phase.
+                </p>
+              </div>
+              {isBattingDeliveryStatsLoading ? (
+                <Skeleton variant="rounded" height={280} />
+              ) : !formatPhaseStats.hasDeliveryData ? (
+                <p className="py-4 text-center text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
+                  Ball-by-ball data is unavailable for batting phase statistics.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-black/[0.08] text-left text-[#6E6E73] dark:border-white/[0.1] dark:text-[#A1A1AA]">
+                        <th scope="col" className="py-2 pr-3 font-semibold">Statistic</th>
+                        {formatPhaseStats.phases.map((phase) => (
+                          <th key={phase.key} scope="col" className="px-3 py-2 text-center font-semibold">
+                            <span className="block text-[#1D1D1F] dark:text-[#F5F5F7]">{phase.label}</span>
+                            <span className="mt-0.5 block text-[10px] font-normal">Overs {phase.overs}</span>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        { label: 'Runs', value: (stats: PlayerBattingPhaseStats) => String(stats.runs) },
+                        { label: 'Balls Faced', value: (stats: PlayerBattingPhaseStats) => String(stats.ballsFaced) },
+                        {
+                          label: 'Average',
+                          value: (stats: PlayerBattingPhaseStats) =>
+                            stats.dismissals > 0
+                              ? (stats.runs / stats.dismissals).toFixed(2)
+                              : stats.runs > 0
+                                ? stats.runs.toFixed(2)
+                                : '—',
+                        },
+                        {
+                          label: 'Strike Rate',
+                          value: (stats: PlayerBattingPhaseStats) =>
+                            stats.ballsFaced > 0
+                              ? ((stats.runs / stats.ballsFaced) * 100).toFixed(2)
+                              : '—',
+                        },
+                        { label: 'Fours', value: (stats: PlayerBattingPhaseStats) => String(stats.fours) },
+                        { label: 'Sixes', value: (stats: PlayerBattingPhaseStats) => String(stats.sixes) },
+                        { label: 'Dot Balls', value: (stats: PlayerBattingPhaseStats) => String(stats.dotBalls) },
+                        {
+                          label: 'Boundary %',
+                          value: (stats: PlayerBattingPhaseStats) => {
+                            const boundaryRuns = stats.fours * 4 + stats.sixes * 6;
+                            return stats.runs > 0
+                              ? `${((boundaryRuns / stats.runs) * 100).toFixed(1)}%`
+                              : '—';
+                          },
+                        },
+                        { label: 'Dismissals', value: (stats: PlayerBattingPhaseStats) => String(stats.dismissals) },
+                      ].map((row) => (
+                        <tr key={row.label} className="border-b border-black/[0.06] last:border-0 dark:border-white/[0.08]">
+                          <th scope="row" className="py-2.5 pr-3 text-left font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">{row.label}</th>
+                          {formatPhaseStats.phases.map((phase) => (
+                            <td key={phase.key} className="px-3 py-2.5 text-center tabular-nums text-[#1D1D1F] dark:text-[#F5F5F7]">
+                              {row.value(phase.stats)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           )}
             </>
           )}

@@ -49,32 +49,39 @@ interface MatchScorecardViewProps {
 function PerformerCard({
   playerId,
   name,
-  imageUrl,
+  cardImageUrl,
+  fallbackImageUrl,
   figure,
   metric,
   type,
 }: {
   playerId: string | null;
   name: string;
-  imageUrl: string | null;
+  cardImageUrl: string | null;
+  fallbackImageUrl: string | null;
   figure: string;
   metric: string;
   type: 'Batting' | 'Bowling';
 }) {
-  const photoUrl = sanitizeUrl(imageUrl);
-  const [failed, setFailed] = useState(false);
+  const cardUrl = sanitizeUrl(cardImageUrl);
+  const fallbackUrl = sanitizeUrl(fallbackImageUrl);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const photoUrl =
+    (cardUrl && failedUrl !== cardUrl ? cardUrl : null) ??
+    (fallbackUrl && failedUrl !== fallbackUrl ? fallbackUrl : null);
+  const usingPlaceholder = !photoUrl;
 
   return (
     <div className="flex min-w-0 items-center gap-3 border-b border-[#E1E5E1] py-2.5 dark:border-white/10">
       <img
-        src={photoUrl && !failed ? photoUrl : DEFAULT_PLAYER_CARD_IMAGE}
+        src={usingPlaceholder ? DEFAULT_PLAYER_CARD_IMAGE : photoUrl}
         alt=""
         aria-hidden="true"
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => {
-          if (photoUrl && !failed) setFailed(true);
+          if (photoUrl) setFailedUrl(photoUrl);
         }}
         className="h-11 w-11 shrink-0 rounded-full bg-[#E8ECE8] object-cover dark:bg-[#252B27]"
       />
@@ -252,12 +259,15 @@ function ScorecardPlayerImage({
   bare?: boolean;
   size?: 'xs' | 'sm';
 }) {
-  const [failedCardImageUrl, setFailedCardImageUrl] = useState<string | null>(null);
+  const cardImageUrl = sanitizeUrl(image?.cardImageUrl);
+  const fallbackImageUrl = sanitizeUrl(image?.imageUrl);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const [failedPlaceholder, setFailedPlaceholder] = useState(false);
-  const cardImageUrl = sanitizeUrl(image?.cardImageUrl || image?.imageUrl);
-  const usingPlaceholder =
-    !cardImageUrl || failedCardImageUrl === cardImageUrl;
-  const imageSrc = usingPlaceholder ? DEFAULT_PLAYER_CARD_IMAGE : cardImageUrl;
+  const imageUrl =
+    (cardImageUrl && failedImageUrl !== cardImageUrl ? cardImageUrl : null) ??
+    (fallbackImageUrl && failedImageUrl !== fallbackImageUrl ? fallbackImageUrl : null);
+  const usingPlaceholder = !imageUrl;
+  const imageSrc = usingPlaceholder ? DEFAULT_PLAYER_CARD_IMAGE : imageUrl;
 
   return (
     <span
@@ -281,7 +291,7 @@ function ScorecardPlayerImage({
           referrerPolicy="no-referrer"
           onError={() => {
             if (usingPlaceholder) setFailedPlaceholder(true);
-            else setFailedCardImageUrl(cardImageUrl);
+            else setFailedImageUrl(imageUrl);
           }}
           className={`h-full w-full ${
             usingPlaceholder || bare ? 'object-contain' : 'object-cover'
@@ -1432,14 +1442,16 @@ export function MatchScorecardView({
     playerOfTheMatch?.name ||
     match.player_of_match_name ||
     '';
-  const potmImageUrl = sanitizeUrl(
-    playerOfTheMatch?.card_image_url || playerOfTheMatch?.image_url
-  );
-  const potmImageFailed = Boolean(
-    potmImageUrl && failedPotmImageUrl === potmImageUrl
-  );
-  const potmImageSrc =
-    potmImageUrl && !potmImageFailed ? potmImageUrl : DEFAULT_PLAYER_CARD_IMAGE;
+  const potmCardImageUrl = sanitizeUrl(playerOfTheMatch?.card_image_url);
+  const potmFallbackImageUrl = sanitizeUrl(playerOfTheMatch?.image_url);
+  const potmImageUrl =
+    (potmCardImageUrl && failedPotmImageUrl !== potmCardImageUrl
+      ? potmCardImageUrl
+      : null) ??
+    (potmFallbackImageUrl && failedPotmImageUrl !== potmFallbackImageUrl
+      ? potmFallbackImageUrl
+      : null);
+  const potmImageSrc = potmImageUrl || DEFAULT_PLAYER_CARD_IMAGE;
   const usingPotmImagePlaceholder = potmImageSrc === DEFAULT_PLAYER_CARD_IMAGE;
   const potmTeamLogo = sanitizeUrl(potmMatchTeam?.logo_url);
   const potmFooterLabel =
@@ -1818,11 +1830,14 @@ export function MatchScorecardView({
                                       key={performer.key}
                                       playerId={performer.playerId}
                                       name={performer.name}
-                                      imageUrl={
+                                      cardImageUrl={
                                         performer.playerId
-                                          ? playerImages[performer.playerId]?.cardImageUrl ??
-                                            playerImages[performer.playerId]?.imageUrl ??
-                                            null
+                                          ? playerImages[performer.playerId]?.cardImageUrl ?? null
+                                          : null
+                                      }
+                                      fallbackImageUrl={
+                                        performer.playerId
+                                          ? playerImages[performer.playerId]?.imageUrl ?? null
                                           : null
                                       }
                                       figure={performer.figure}

@@ -34,7 +34,8 @@ interface SquadRowPlayer {
   battingStyle: string | null;
   bowlingStyle: string | null;
   isOverseas: boolean;
-  imageUrl: string | null;
+  cardImageUrl: string | null;
+  fallbackImageUrl: string | null;
   change?: 'in' | 'out' | null;
 }
 
@@ -110,9 +111,13 @@ function formatDisplayName(player: SquadRowPlayer): ReactNode {
 }
 
 function PlayerRow({ player }: { player: SquadRowPlayer }) {
-  const photoUrl = sanitizeUrl(player.imageUrl);
-  const [failed, setFailed] = useState(false);
-  const imageSrc = photoUrl && !failed ? photoUrl : DEFAULT_PLAYER_CARD_IMAGE;
+  const cardImageUrl = sanitizeUrl(player.cardImageUrl);
+  const fallbackImageUrl = sanitizeUrl(player.fallbackImageUrl);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const photoUrl =
+    (cardImageUrl && failedImageUrl !== cardImageUrl ? cardImageUrl : null) ??
+    (fallbackImageUrl && failedImageUrl !== fallbackImageUrl ? fallbackImageUrl : null);
+  const imageSrc = photoUrl || DEFAULT_PLAYER_CARD_IMAGE;
   const displayName = formatDisplayName(player);
 
   return (
@@ -125,7 +130,7 @@ function PlayerRow({ player }: { player: SquadRowPlayer }) {
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => {
-          if (photoUrl && !failed) setFailed(true);
+          if (photoUrl) setFailedImageUrl(photoUrl);
         }}
         className="h-10 w-10 shrink-0 rounded-full bg-[#E8ECE8] object-cover dark:bg-[#252B27]"
       />
@@ -254,12 +259,9 @@ export function MatchSquadTab({
           info?.nationality && leagueCountry
             ? normalizeCountry(info.nationality) !== normalizeCountry(leagueCountry)
             : Boolean(info?.is_overseas),
-        imageUrl:
-          info?.image_url ||
-          (pid
-            ? playerImages[pid]?.imageUrl || playerImages[pid]?.cardImageUrl
-            : null) ||
-          null,
+        cardImageUrl: pid ? playerImages[pid]?.cardImageUrl ?? null : null,
+        fallbackImageUrl:
+          info?.image_url || (pid ? playerImages[pid]?.imageUrl : null) || null,
         change: null,
       };
     };

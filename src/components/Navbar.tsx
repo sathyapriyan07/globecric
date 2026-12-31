@@ -10,7 +10,6 @@ const navigation = [
   { label: 'Leagues', to: '/leagues' },
   { label: 'Teams', to: '/teams' },
   { label: 'Players', to: '/players' },
-  { label: 'Rankings', to: '/rankings' },
   { label: 'Results', to: '/results' },
 ];
 

@@ -18,7 +18,6 @@ const PlayerDetailPage = lazy(() => import('./pages/PlayerDetailPage').then((mod
 const PlayersPage = lazy(() => import('./pages/PlayersPage').then((module) => ({ default: module.PlayersPage })));
 const PublicMatchScorecardPage = lazy(() => import('./pages/PublicMatchScorecardPage').then((module) => ({ default: module.PublicMatchScorecardPage })));
 const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })));
-const RankingsPage = lazy(() => import('./pages/RankingsPage').then((module) => ({ default: module.RankingsPage })));
 const ScorecardDownloaderPage = lazy(() => import('./pages/ScorecardDownloaderPage').then((module) => ({ default: module.ScorecardDownloaderPage })));
 const SearchPage = lazy(() => import('./pages/SearchPage').then((module) => ({ default: module.SearchPage })));
 const TeamDetailPage = lazy(() => import('./pages/TeamDetailPage').then((module) => ({ default: module.TeamDetailPage })));
@@ -62,7 +61,6 @@ export default function App() {
                       <Route path="/search" element={<SearchPage />} />
                       <Route path="/results" element={<ResultsPage />} />
                       <Route path="/results/:year" element={<ResultsPage />} />
-                      <Route path="/rankings" element={<RankingsPage />} />
                       <Route path="/matches/:id" element={<PublicMatchScorecardPage />} />
                       <Route path="/downloader" element={<ScorecardDownloaderPage />} />
                       <Route path="/auth" element={<AuthPage />} />

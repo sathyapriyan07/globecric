@@ -970,8 +970,12 @@ export function PlayerDetailPage() {
     'overview' | 'matches' | 'performance' | 'info'
   >('overview');
   const { data: player, isLoading, isError, error } = usePlayerById(id);
-  const { data: matchScores = [] } = usePlayerMatchScores(id, activePageTab !== 'overview');
-  const { data: leagues = [] } = useLeagues(false, activePageTab !== 'overview');
+  const {
+    data: matchScores = [],
+    isLoading: isMatchScoresLoading,
+    isError: isMatchScoresError,
+  } = usePlayerMatchScores(id);
+  const { data: leagues = [] } = useLeagues();
   const [selectedFormat, setSelectedFormat] = useState<CricketFormat>('T20');
   const [selectedCareerStatsKey, setSelectedCareerStatsKey] = useState<string | null>(null);
   const [isBiographyExpanded, setIsBiographyExpanded] = useState(false);
@@ -1774,6 +1778,15 @@ export function PlayerDetailPage() {
             {FormatSelector}
           </div>
 
+          {isMatchScoresLoading ? (
+            <Box role="status" aria-label="Loading player performance" sx={{ display: 'grid', gap: 1.5 }}>
+              <Skeleton variant="rounded" height={140} />
+              <Skeleton variant="rounded" height={140} />
+            </Box>
+          ) : isMatchScoresError ? (
+            <Alert severity="error">Could not load player performance. Please try again.</Alert>
+          ) : (
+            <>
           {teamPerformanceGroups.length > 0 && (
             <PlayerTeamPerformanceStack teams={teamPerformanceGroups} />
           )}
@@ -1782,6 +1795,8 @@ export function PlayerDetailPage() {
               teams={leaguePerformanceGroups}
               contextLabel="league"
             />
+          )}
+            </>
           )}
 
         </section>
@@ -1792,6 +1807,15 @@ export function PlayerDetailPage() {
         <section className="space-y-4">
           {FormatSelector && <div className="flex justify-end px-1">{FormatSelector}</div>}
 
+          {isMatchScoresLoading ? (
+            <Box role="status" aria-label="Loading player matches" sx={{ display: 'grid', gap: 1.5 }}>
+              <Skeleton variant="rounded" height={38} />
+              <Skeleton variant="rounded" height={180} />
+              <Skeleton variant="rounded" height={180} />
+            </Box>
+          ) : isMatchScoresError ? (
+            <Alert severity="error">Could not load player match history. Please try again.</Alert>
+          ) : <>
           {matchScoresLeagueTabs.length > 0 && (
             <PillNavTabs
               ariaLabel="Filter match scores by league"
@@ -1980,6 +2004,7 @@ export function PlayerDetailPage() {
               );
             })}
           </div>
+          </>}
         </section>
       )}
 

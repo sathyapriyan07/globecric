@@ -115,6 +115,7 @@ export async function fetchFromProviderProxy(params: {
   provider: 'cricsheet' | 'cricapi' | 'custom_provider' | 'espncricinfo_authorized' | 'cricbuzz_scraper';
   endpoint: string;
   query?: Record<string, string | number | boolean>;
+  rawJson?: boolean;
 }): Promise<unknown> {
   const auth = await getBearerHeader();
   const res = await fetch('/api/providers/fetch', {
@@ -125,6 +126,21 @@ export async function fetchFromProviderProxy(params: {
     },
     body: JSON.stringify(params),
   });
+  if (params.rawJson) {
+    const rawBlob = await res.blob();
+    if (!res.ok) {
+      let errorMessage = `Provider request failed (${res.status})`;
+      try {
+        const body = JSON.parse(await rawBlob.text()) as { error?: string };
+        errorMessage = body.error || errorMessage;
+      } catch {
+        // Keep the HTTP status message when an error response is not JSON.
+      }
+      throw new Error(errorMessage);
+    }
+    return rawBlob;
+  }
+
   const body = (await res.json()) as { data?: unknown; error?: string };
   if (!res.ok) {
     throw new Error(body.error || `Provider request failed (${res.status})`);
@@ -2616,6 +2632,20 @@ export function useRunMatchImportJobMutation() {
       for (const [k, v] of Object.entries(input.playerResolutions)) {
         resolvedMap[k] = { ...v };
       }
+      const resolvedPlayerIdsByName = new Map<string, string>();
+      const indexResolvedPlayer = (choice: PlayerResolutionChoice) => {
+        const normalizedName = normalizePlayerName(choice.externalName);
+        if (
+          choice.playerId &&
+          normalizedName &&
+          !resolvedPlayerIdsByName.has(normalizedName)
+        ) {
+          resolvedPlayerIdsByName.set(normalizedName, choice.playerId);
+        }
+      };
+      for (const choice of Object.values(resolvedMap)) {
+        indexResolvedPlayer(choice);
+      }
 
       const resolvePlayerId = (
         name: string,
@@ -2630,14 +2660,7 @@ export function useRunMatchImportJobMutation() {
         if (resolvedMap[byNameKey]?.playerId) {
           return resolvedMap[byNameKey].playerId;
         }
-        // Check fallback iteration if external ID key wasn't provided on delivery/batsman row
-        const normTarget = normalizePlayerName(name);
-        for (const choice of Object.values(resolvedMap)) {
-          if (choice.playerId && normalizePlayerName(choice.externalName) === normTarget) {
-            return choice.playerId;
-          }
-        }
-        return null;
+        return resolvedPlayerIdsByName.get(normalizePlayerName(name)) ?? null;
       };
 
       const selectedTournament = input.tournaments.find(
@@ -2645,19 +2668,29 @@ export function useRunMatchImportJobMutation() {
       );
       let resolvedTeams = [...input.teams];
       const resolvedTournamentTeams = new Map<string, TournamentTeam[]>();
+      const teamIdsByLeagueName = new Map<string, Map<string, Set<string>>>();
+      const rebuildTeamLookup = () => {
+        teamIdsByLeagueName.clear();
+        for (const team of resolvedTeams) {
+          const namesById = teamIdsByLeagueName.get(team.league_id) ?? new Map();
+          for (const name of [team.name, team.short_code]) {
+            const normalizedName = normalizeTeamIdentity(name);
+            if (!normalizedName) continue;
+            const ids = namesById.get(normalizedName) ?? new Set<string>();
+            ids.add(team.id);
+            namesById.set(normalizedName, ids);
+          }
+          teamIdsByLeagueName.set(team.league_id, namesById);
+        }
+      };
       if (selectedTournament) {
         resolvedTournamentTeams.set(selectedTournament.id, [...(selectedTournament.teams ?? [])]);
       }
       const resolveTeamId = (teamName: string, leagueId = input.leagueId): string | null => {
         const clean = normalizeTeamIdentity(teamName);
         if (!clean || !leagueId) return null;
-        const candidates = resolvedTeams.filter(
-          (team) =>
-            team.league_id === leagueId &&
-            (normalizeTeamIdentity(team.name) === clean ||
-              normalizeTeamIdentity(team.short_code) === clean)
-        );
-        return candidates.length === 1 ? candidates[0].id : null;
+        const candidates = teamIdsByLeagueName.get(leagueId)?.get(clean);
+        return candidates?.size === 1 ? candidates.values().next().value ?? null : null;
       };
       const resolveTournamentTeamId = (
         teamName: string,
@@ -2815,6 +2848,8 @@ export function useRunMatchImportJobMutation() {
         ]);
       }
 
+      rebuildTeamLookup();
+
       if (teamsCreated > 0) {
         addLog('info', `Auto-created ${teamsCreated} missing league or tournament teams.`);
       }
@@ -2861,6 +2896,7 @@ export function useRunMatchImportJobMutation() {
           const existingId = existingByNorm.get(norm);
           if (existingId) {
             resolvedMap[key].playerId = existingId;
+            indexResolvedPlayer(resolvedMap[key]);
             playersLinkedExisting += 1;
             continue;
           }
@@ -2925,6 +2961,7 @@ export function useRunMatchImportJobMutation() {
             if (originalEntry) {
               for (const key of originalEntry.keys) {
                 resolvedMap[key].playerId = created.id;
+                indexResolvedPlayer(resolvedMap[key]);
               }
               if (originalEntry.teamId) {
                 teamLinkRows.push({
@@ -3238,162 +3275,193 @@ export function useRunMatchImportJobMutation() {
               }
 
               const inningsId = innRow.id;
+              const childWrites: Array<() => Promise<Error | null>> = [];
 
               if (inn.batting.length > 0) {
-                const { error: batErr } = await sb.from('match_batting').insert(
-                  inn.batting.map((b) => ({
-                    match_id: matchId,
-                    innings_id: inningsId,
-                    player_id: resolvePlayerId(
-                      b.player_name,
-                      b.external_player_id ?? sc.player_registry?.[b.player_name]
-                    ),
-                    player_name: b.player_name,
-                    batting_position: b.batting_position,
-                    dismissal_text: b.dismissal_text,
-                    dismissal_kind: b.dismissal_kind,
-                    bowler_player_id: b.bowler_name
-                      ? resolvePlayerId(
-                          b.bowler_name,
-                          sc.player_registry?.[b.bowler_name]
-                        )
-                      : null,
-                    bowler_name: b.bowler_name,
-                    fielder_player_id: b.fielder_name
-                      ? resolvePlayerId(
-                          b.fielder_name,
-                          sc.player_registry?.[b.fielder_name]
-                        )
-                      : null,
-                    fielder_name: b.fielder_name,
-                    runs: b.runs,
-                    balls: b.balls,
-                    fours: b.fours,
-                    sixes: b.sixes,
-                    strike_rate: b.strike_rate,
-                    is_not_out: b.is_not_out,
-                    did_not_bat: b.did_not_bat,
-                  }))
-                );
-                if (batErr) throw new Error(batErr.message);
+                childWrites.push(async () => {
+                  const { error } = await sb.from('match_batting').insert(
+                    inn.batting.map((b) => ({
+                      match_id: matchId,
+                      innings_id: inningsId,
+                      player_id: resolvePlayerId(
+                        b.player_name,
+                        b.external_player_id ?? sc.player_registry?.[b.player_name]
+                      ),
+                      player_name: b.player_name,
+                      batting_position: b.batting_position,
+                      dismissal_text: b.dismissal_text,
+                      dismissal_kind: b.dismissal_kind,
+                      bowler_player_id: b.bowler_name
+                        ? resolvePlayerId(
+                            b.bowler_name,
+                            sc.player_registry?.[b.bowler_name]
+                          )
+                        : null,
+                      bowler_name: b.bowler_name,
+                      fielder_player_id: b.fielder_name
+                        ? resolvePlayerId(
+                            b.fielder_name,
+                            sc.player_registry?.[b.fielder_name]
+                          )
+                        : null,
+                      fielder_name: b.fielder_name,
+                      runs: b.runs,
+                      balls: b.balls,
+                      fours: b.fours,
+                      sixes: b.sixes,
+                      strike_rate: b.strike_rate,
+                      is_not_out: b.is_not_out,
+                      did_not_bat: b.did_not_bat,
+                    }))
+                  );
+                  return error ? new Error(error.message) : null;
+                });
               }
 
               if (inn.bowling.length > 0) {
-                const { error: bowlErr } = await sb.from('match_bowling').insert(
-                  inn.bowling.map((bw) => ({
-                    match_id: matchId,
-                    innings_id: inningsId,
-                    player_id: resolvePlayerId(
-                      bw.player_name,
-                      bw.external_player_id ?? sc.player_registry?.[bw.player_name]
-                    ),
-                    player_name: bw.player_name,
-                    bowling_order: bw.bowling_order,
-                    overs: bw.overs,
-                    balls_bowled: bw.balls_bowled,
-                    maidens: bw.maidens,
-                    runs_conceded: bw.runs_conceded,
-                    wickets: bw.wickets,
-                    economy: bw.economy,
-                    wides: bw.wides,
-                    no_balls: bw.no_balls,
-                    dots: bw.dots,
-                  }))
-                );
-                if (bowlErr) throw new Error(bowlErr.message);
-              }
-
-              const { error: extErr } = await sb.from('match_extras').insert({
-                match_id: matchId,
-                innings_id: inningsId,
-                ...inn.extras,
-              });
-              if (extErr) throw new Error(extErr.message);
-
-              if (inn.fall_of_wickets.length > 0) {
-                const { error: fowErr } = await sb
-                  .from('match_fall_of_wickets')
-                  .insert(
-                    inn.fall_of_wickets.map((f) => ({
+                childWrites.push(async () => {
+                  const { error } = await sb.from('match_bowling').insert(
+                    inn.bowling.map((bw) => ({
                       match_id: matchId,
                       innings_id: inningsId,
-                      wicket_number: f.wicket_number,
-                      score: f.score,
-                      overs: f.overs,
-                      out_player_id: resolvePlayerId(
-                        f.out_player_name,
-                        sc.player_registry?.[f.out_player_name]
+                      player_id: resolvePlayerId(
+                        bw.player_name,
+                        bw.external_player_id ?? sc.player_registry?.[bw.player_name]
                       ),
-                      out_player_name: f.out_player_name,
+                      player_name: bw.player_name,
+                      bowling_order: bw.bowling_order,
+                      overs: bw.overs,
+                      balls_bowled: bw.balls_bowled,
+                      maidens: bw.maidens,
+                      runs_conceded: bw.runs_conceded,
+                      wickets: bw.wickets,
+                      economy: bw.economy,
+                      wides: bw.wides,
+                      no_balls: bw.no_balls,
+                      dots: bw.dots,
                     }))
                   );
-                if (fowErr) throw new Error(fowErr.message);
+                  return error ? new Error(error.message) : null;
+                });
+              }
+
+              childWrites.push(async () => {
+                const { error } = await sb.from('match_extras').insert({
+                  match_id: matchId,
+                  innings_id: inningsId,
+                  ...inn.extras,
+                });
+                return error ? new Error(error.message) : null;
+              });
+
+              if (inn.fall_of_wickets.length > 0) {
+                childWrites.push(async () => {
+                  const { error } = await sb
+                    .from('match_fall_of_wickets')
+                    .insert(
+                      inn.fall_of_wickets.map((f) => ({
+                        match_id: matchId,
+                        innings_id: inningsId,
+                        wicket_number: f.wicket_number,
+                        score: f.score,
+                        overs: f.overs,
+                        out_player_id: resolvePlayerId(
+                          f.out_player_name,
+                          sc.player_registry?.[f.out_player_name]
+                        ),
+                        out_player_name: f.out_player_name,
+                      }))
+                    );
+                  return error ? new Error(error.message) : null;
+                });
               }
 
               if (inn.partnerships.length > 0) {
-                const { error: partErr } = await sb
-                  .from('match_partnerships')
-                  .insert(
-                    inn.partnerships.map((p) => ({
-                      match_id: matchId,
-                      innings_id: inningsId,
-                      wicket_number: p.wicket_number,
-                      batter1_player_id: resolvePlayerId(
-                        p.batter1_name,
-                        sc.player_registry?.[p.batter1_name]
-                      ),
-                      batter1_name: p.batter1_name,
-                      batter2_player_id:
-                        p.batter2_name && p.batter2_name !== '-'
-                          ? resolvePlayerId(
-                              p.batter2_name,
-                              sc.player_registry?.[p.batter2_name]
-                            )
-                          : null,
-                      batter2_name: p.batter2_name,
-                      runs: p.runs,
-                      balls: p.balls,
-                      batter1_runs: p.batter1_runs,
-                      batter2_runs: p.batter2_runs,
-                    }))
-                  );
-                if (partErr) throw new Error(partErr.message);
+                childWrites.push(async () => {
+                  const { error } = await sb
+                    .from('match_partnerships')
+                    .insert(
+                      inn.partnerships.map((p) => ({
+                        match_id: matchId,
+                        innings_id: inningsId,
+                        wicket_number: p.wicket_number,
+                        batter1_player_id: resolvePlayerId(
+                          p.batter1_name,
+                          sc.player_registry?.[p.batter1_name]
+                        ),
+                        batter1_name: p.batter1_name,
+                        batter2_player_id:
+                          p.batter2_name && p.batter2_name !== '-'
+                            ? resolvePlayerId(
+                                p.batter2_name,
+                                sc.player_registry?.[p.batter2_name]
+                              )
+                            : null,
+                        batter2_name: p.batter2_name,
+                        runs: p.runs,
+                        balls: p.balls,
+                        batter1_runs: p.batter1_runs,
+                        batter2_runs: p.batter2_runs,
+                      }))
+                    );
+                  return error ? new Error(error.message) : null;
+                });
               }
 
               if (inn.deliveries.length > 0) {
-                // Chunk deliveries in batches of 300 to respect Supabase payload limits
-                for (let dIdx = 0; dIdx < inn.deliveries.length; dIdx += 300) {
-                  const slice = inn.deliveries.slice(dIdx, dIdx + 300);
-                  const { error: delErr } = await sb
-                    .from('match_deliveries')
-                    .insert(
-                      slice.map((d) => ({
-                        match_id: matchId,
-                        innings_id: inningsId,
-                        over_number: d.over_number,
-                        ball_number: d.ball_number,
-                        batter_player_id: resolvePlayerId(
-                          d.batter_name,
-                          d.batter_external_id
-                        ),
-                        batter_name: d.batter_name,
-                        non_striker_name: d.non_striker_name,
-                        bowler_player_id: resolvePlayerId(
-                          d.bowler_name,
-                          d.bowler_external_id
-                        ),
-                        bowler_name: d.bowler_name,
-                        runs_batter: d.runs_batter,
-                        runs_extras: d.runs_extras,
-                        runs_total: d.runs_total,
-                        extras_type: d.extras_type,
-                        is_wicket: d.is_wicket,
-                        wicket_kind: d.wicket_kind,
-                        player_out_name: d.player_out_name,
-                      }))
-                    );
-                  if (delErr) throw new Error(delErr.message);
-                }
+                childWrites.push(async () => {
+                  for (let dIdx = 0; dIdx < inn.deliveries.length; dIdx += 300) {
+                    const slice = inn.deliveries.slice(dIdx, dIdx + 300);
+                    const { error } = await sb
+                      .from('match_deliveries')
+                      .insert(
+                        slice.map((d) => ({
+                          match_id: matchId,
+                          innings_id: inningsId,
+                          over_number: d.over_number,
+                          ball_number: d.ball_number,
+                          batter_player_id: resolvePlayerId(
+                            d.batter_name,
+                            d.batter_external_id
+                          ),
+                          batter_name: d.batter_name,
+                          non_striker_name: d.non_striker_name,
+                          bowler_player_id: resolvePlayerId(
+                            d.bowler_name,
+                            d.bowler_external_id
+                          ),
+                          bowler_name: d.bowler_name,
+                          runs_batter: d.runs_batter,
+                          runs_extras: d.runs_extras,
+                          runs_total: d.runs_total,
+                          extras_type: d.extras_type,
+                          is_wicket: d.is_wicket,
+                          wicket_kind: d.wicket_kind,
+                          player_out_name: d.player_out_name,
+                        }))
+                      );
+                    if (error) return new Error(error.message);
+                  }
+                  return null;
+                });
+              }
+
+              const childErrors = await Promise.all(
+                childWrites.map(async (write) => {
+                  try {
+                    return await write();
+                  } catch (error) {
+                    return error instanceof Error
+                      ? error
+                      : new Error(String(error));
+                  }
+                })
+              );
+              const childError = childErrors.find(
+                (writeError): writeError is Error => writeError !== null
+              );
+              if (childError) {
+                throw childError;
               }
             }
 

@@ -650,11 +650,12 @@ function parseSingleCricsheetMatch(
 
 export function parseCricsheetJson(
   raw: unknown,
-  context?: ParseContext
+  context?: ParseContext,
+  startIndex = 0
 ): NormalizedScorecardPayload[] {
   const docs = Array.isArray(raw) ? raw : [raw];
   return docs.map((doc, idx) =>
-    parseSingleCricsheetMatch(doc as CricsheetJson, idx, context)
+    parseSingleCricsheetMatch(doc as CricsheetJson, startIndex + idx, context)
   );
 }
 

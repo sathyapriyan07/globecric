@@ -15,25 +15,29 @@ export function normalizePlayerName(name: string): string {
 }
 
 function levenshtein(a: string, b: string): number {
+  if (a.length > b.length) [a, b] = [b, a];
   const m = a.length;
   const n = b.length;
   if (m === 0) return n;
-  if (n === 0) return m;
-  const dp = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
-  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
-  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
-  for (let i = 1; i <= m; i += 1) {
-    for (let j = 1; j <= n; j += 1) {
+
+  let previous = Array.from({ length: m + 1 }, (_, index) => index);
+  let current = new Array<number>(m + 1);
+  for (let j = 1; j <= n; j += 1) {
+    current[0] = j;
+    for (let i = 1; i <= m; i += 1) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      current[i] = Math.min(
+        previous[i] + 1,
+        current[i - 1] + 1,
+        previous[i - 1] + cost
+      );
     }
+    [previous, current] = [current, previous];
   }
-  return dp[m][n];
+  return previous[m];
 }
 
-export function computeNameSimilarity(rawA: string, rawB: string): number {
-  const a = normalizePlayerName(rawA);
-  const b = normalizePlayerName(rawB);
+function computeNormalizedNameSimilarity(a: string, b: string): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
 
@@ -59,6 +63,13 @@ export function computeNameSimilarity(rawA: string, rawB: string): number {
   return Number(Math.max(levScore, initialBonus).toFixed(3));
 }
 
+export function computeNameSimilarity(rawA: string, rawB: string): number {
+  return computeNormalizedNameSimilarity(
+    normalizePlayerName(rawA),
+    normalizePlayerName(rawB)
+  );
+}
+
 export interface PlayerIdentityCandidate {
   player: Player;
   score: number;
@@ -70,6 +81,16 @@ export type PlayerMatchStatus =
   | 'exact_name'
   | 'ambiguous'
   | 'unmatched';
+
+const normalizedNameByPlayer = new WeakMap<Player, string>();
+
+function getNormalizedPlayerName(player: Player): string {
+  const cached = normalizedNameByPlayer.get(player);
+  if (cached !== undefined) return cached;
+  const normalized = normalizePlayerName(player.name);
+  normalizedNameByPlayer.set(player, normalized);
+  return normalized;
+}
 
 export interface PlayerIdentityResolutionRow {
   key: string;
@@ -91,12 +112,12 @@ export function getCandidatePlayerSuggestions(
   const scored: PlayerIdentityCandidate[] = [];
 
   for (const player of players) {
-    const normP = normalizePlayerName(player.name);
+    const normP = getNormalizedPlayerName(player);
     if (normP === normTarget) {
       scored.push({ player, score: 1, reason: 'Exact normalized name' });
       continue;
     }
-    const sim = computeNameSimilarity(externalName, player.name);
+    const sim = computeNormalizedNameSimilarity(normTarget, normP);
     if (sim >= 0.45) {
       scored.push({
         player,
@@ -121,7 +142,8 @@ export function buildMatchPlayerPlan(
   scorecards: NormalizedScorecardPayload[],
   existingPlayers: Player[],
   existingExternalIds: PlayerExternalId[],
-  dataSource: string
+  dataSource: string,
+  includeSuggestions = true
 ): PlayerIdentityResolutionRow[] {
   const externalLookup = new Map<string, string>();
   for (const ext of existingExternalIds) {
@@ -133,7 +155,7 @@ export function buildMatchPlayerPlan(
   const playersById = new Map(existingPlayers.map((p) => [p.id, p]));
   const playersByNormalizedName = new Map<string, Player[]>();
   for (const p of existingPlayers) {
-    const norm = normalizePlayerName(p.name);
+    const norm = getNormalizedPlayerName(p);
     const list = playersByNormalizedName.get(norm) ?? [];
     list.push(p);
     playersByNormalizedName.set(norm, list);
@@ -283,7 +305,9 @@ export function buildMatchPlayerPlan(
     }
 
     // Step 3: Approximate candidates only (NEVER auto-merged)
-    const suggestions = getCandidatePlayerSuggestions(item.externalName, existingPlayers, 5);
+    const suggestions = includeSuggestions
+      ? getCandidatePlayerSuggestions(item.externalName, existingPlayers, 5)
+      : [];
     rows.push({
       key,
       externalName: item.externalName,

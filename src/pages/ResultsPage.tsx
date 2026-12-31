@@ -234,47 +234,6 @@ function buildTeamMetaByName(matches: CricketMatch[]): Map<string, ResultsTeamMe
   return map;
 }
 
-function getQualifiedTeamNames(matches: CricketMatch[]): string[] {
-  const standings = new Map<
-    string,
-    { name: string; played: number; wins: number; losses: number }
-  >();
-  const ensureTeam = (name: string) => {
-    const clean = name.trim();
-    const key = normalizeTeamName(clean);
-    if (!key) return null;
-    let team = standings.get(key);
-    if (!team) {
-      team = { name: clean, played: 0, wins: 0, losses: 0 };
-      standings.set(key, team);
-    }
-    return team;
-  };
-
-  for (const match of matches) {
-    const home = ensureTeam(match.home_team_name);
-    const away = ensureTeam(match.away_team_name);
-    if (match.status !== 'Completed') continue;
-    if (home) home.played += 1;
-    if (away) away.played += 1;
-
-    const winner = match.winning_team?.trim() ?? '';
-    if (winner && home && teamMatchesWinner(winner, match.home_team_name, match.home_team)) {
-      home.wins += 1;
-      if (away) away.losses += 1;
-    } else if (winner && away && teamMatchesWinner(winner, match.away_team_name, match.away_team)) {
-      away.wins += 1;
-      if (home) home.losses += 1;
-    }
-  }
-
-  return [...standings.values()]
-    .filter((team) => team.played > 0)
-    .sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name))
-    .slice(0, 4)
-    .map((team) => team.name);
-}
-
 function getFinalMatchWinner(matches: CricketMatch[]): string | null {
   const finalMatches = matches
     .filter(
@@ -307,6 +266,50 @@ interface YearSummary {
   firstDate: string | null;
   lastDate: string | null;
   topTeam: { name: string; wins: number } | null;
+}
+
+function ResultsLoadingState({ year }: { year?: string }) {
+  return (
+    <main className="min-h-screen bg-[#F5F6F3] text-[#1B2822] dark:bg-[#111312] dark:text-[#F0F2EF]">
+      <div
+        role="status"
+        aria-label={year ? `Loading ${year} results` : 'Loading results archive'}
+        className="mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-8 sm:pt-10"
+      >
+        <div className="h-4 w-28 rounded-sm bg-[#DDE3DD] dark:bg-white/10" />
+        <div className="mt-3 h-9 w-56 max-w-full rounded-sm bg-[#DDE3DD] dark:bg-white/10" />
+        <div className="mt-3 h-4 w-72 max-w-full rounded-sm bg-[#E3E8E3] dark:bg-white/[0.07]" />
+        {!year && (
+          <>
+            <div className="mt-6 grid grid-cols-3 border-y border-[#D8DED9] py-5 dark:border-white/10">
+              <div className="h-12 bg-[#E3E8E3] dark:bg-white/[0.07]" />
+              <div className="mx-4 h-12 border-l border-[#D8DED9] pl-4 dark:border-white/10" />
+              <div className="ml-4 h-12 border-l border-[#D8DED9] pl-4 dark:border-white/10" />
+            </div>
+            <div className="mt-4 h-12 border-b border-[#D8DED9] dark:border-white/10" />
+          </>
+        )}
+        <div className="mt-8 space-y-0 border-y border-[#D8DED9] dark:border-white/10">
+          {[0, 1, 2].map((row) => (
+            <div
+              key={row}
+              className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-[#D8DED9] py-5 last:border-0 dark:border-white/10 sm:grid-cols-4"
+            >
+              <div>
+                <div className="h-7 w-20 rounded-sm bg-[#DDE3DD] dark:bg-white/10" />
+                <div className="mt-2 h-3 w-24 rounded-sm bg-[#E3E8E3] dark:bg-white/[0.07]" />
+              </div>
+              <div className="h-4 w-4 rounded-sm bg-[#E3E8E3] dark:bg-white/[0.07] sm:hidden" />
+              <div className="col-span-2 h-8 rounded-sm bg-[#E3E8E3] dark:bg-white/[0.07] sm:col-span-1" />
+              <div className="col-span-2 h-8 rounded-sm bg-[#E3E8E3] dark:bg-white/[0.07] sm:col-span-1" />
+              <div className="col-span-2 h-10 w-24 rounded-sm bg-[#E3E8E3] dark:bg-white/[0.07] sm:col-span-1" />
+            </div>
+          ))}
+        </div>
+        <span className="sr-only">Loading results</span>
+      </div>
+    </main>
+  );
 }
 
 export function ResultsPage() {
@@ -443,63 +446,88 @@ export function ResultsPage() {
   }, [matches]);
 
   const activeOverviewLeague = useMemo(() => {
-    if (overviewLeagues.length === 0) return null;
-    if (requestedLeagueKey) {
-      const exact = overviewLeagues.find((l) => l.info.key === requestedLeagueKey);
-      if (exact) return exact;
-      const byCodeOrLabel = overviewLeagues.find(
-        (l) =>
-          l.info.shortCode.toLowerCase() === requestedLeagueKey ||
-          l.info.label.toLowerCase() === requestedLeagueKey
-      );
-      if (byCodeOrLabel) return byCodeOrLabel;
-    }
-    return overviewLeagues[0];
+    if (!requestedLeagueKey) return null;
+    const exact = overviewLeagues.find((l) => l.info.key === requestedLeagueKey);
+    if (exact) return exact;
+    return overviewLeagues.find(
+      (l) =>
+        l.info.shortCode.toLowerCase() === requestedLeagueKey ||
+        l.info.label.toLowerCase() === requestedLeagueKey
+    ) ?? null;
   }, [overviewLeagues, requestedLeagueKey]);
 
   const overviewYearSummaries = useMemo(() => {
-    if (!activeOverviewLeague) return [];
-    const groups = new Map<string, CricketMatch[]>();
-    for (const m of activeOverviewLeague.matches) {
-      const yr = getMatchYear(m);
-      const list = groups.get(yr) ?? [];
-      list.push(m);
-      groups.set(yr, list);
-    }
-    return [...groups.entries()]
-      .map(([yr, list]) => {
-        const sortedDates = list
-          .map((m) => m.match_date)
-          .filter((d): d is string => Boolean(d))
-          .sort();
-        const formats = [...new Set(list.map((m) => getMatchDisplayFormat(m)).filter(Boolean))];
-        const wins = new Map<string, number>();
-        let completedCount = 0;
-        for (const m of list) {
-          if (m.status === 'Completed') completedCount += 1;
-          const winner = getMatchWinnerName(m);
-          if (winner) wins.set(winner, (wins.get(winner) ?? 0) + 1);
+    const sourceLeagues = activeOverviewLeague ? [activeOverviewLeague] : overviewLeagues;
+    return sourceLeagues
+      .flatMap(({ info, matches: leagueMatches }) => {
+        const groups = new Map<string, CricketMatch[]>();
+        for (const match of leagueMatches) {
+          const seasonYear = getMatchYear(match);
+          const group = groups.get(seasonYear) ?? [];
+          group.push(match);
+          groups.set(seasonYear, group);
         }
-        const topEntry = [...wins.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
-        return {
-          year: yr,
-          matches: list,
-          completedCount,
-          formats,
-          firstDate: sortedDates[0] ?? null,
-          lastDate: sortedDates[sortedDates.length - 1] ?? null,
-          topTeam: topEntry ? { name: topEntry[0], wins: topEntry[1] } : null,
-          winner: getFinalMatchWinner(list),
-          qualifiedTeams: getQualifiedTeamNames(list),
-          teamMetaByName: buildTeamMetaByName(list),
-        };
+
+        return [...groups.entries()].map(([seasonYear, seasonMatches]) => {
+          const formats = [
+            ...new Set(seasonMatches.map((match) => getMatchDisplayFormat(match)).filter(Boolean)),
+          ];
+          const completedCount = seasonMatches.filter(
+            (match) => match.status === 'Completed'
+          ).length;
+          const finished = seasonMatches.every(
+            (match) => match.status === 'Completed' || match.status === 'Abandoned'
+          );
+          const started = seasonMatches.some(
+            (match) =>
+              match.status === 'Live' ||
+              match.status === 'Completed' ||
+              match.status === 'Abandoned'
+          );
+          const status: 'Completed' | 'Ongoing' | 'Upcoming' = finished
+            ? 'Completed'
+            : started
+              ? 'Ongoing'
+              : 'Upcoming';
+          const teamNames = [
+            ...new Map(
+              seasonMatches
+                .flatMap((match) => [match.home_team_name, match.away_team_name])
+                .map((name) => [normalizeTeamName(name), name.trim()] as const)
+                .filter(([key, name]) => Boolean(key && name))
+            ).values(),
+          ].sort((a, b) => a.localeCompare(b));
+          const teamMetaByName = buildTeamMetaByName(seasonMatches);
+          const winner = getFinalMatchWinner(seasonMatches);
+          const winnerMeta = winner
+            ? teamMetaByName.get(normalizeTeamName(winner))
+            : undefined;
+
+          return {
+            year: seasonYear,
+            competitionKey: info.key,
+            competitionLabel: info.label,
+            matches: seasonMatches,
+            completedCount,
+            formats,
+            teamNames,
+            winner,
+            winnerLogoUrl: winnerMeta?.logoUrl ?? null,
+            winnerColorHex: winnerMeta?.colorHex ?? '',
+            winnerShortCode: winnerMeta?.shortCode ?? '',
+            status,
+          };
+        });
       })
       .sort((a, b) => {
-        if (a.year === 'Unknown') return 1;
-        if (b.year === 'Unknown') return -1;
-        return b.year.localeCompare(a.year);
+        const aUnknown = a.year === 'Unknown';
+        const bUnknown = b.year === 'Unknown';
+        if (aUnknown !== bUnknown) return aUnknown ? 1 : -1;
+        if (aUnknown) return a.competitionLabel.localeCompare(b.competitionLabel);
+        const yearOrder = b.year.localeCompare(a.year);
+        return yearOrder || a.competitionLabel.localeCompare(b.competitionLabel);
       });
-  }, [activeOverviewLeague]);
+  }, [activeOverviewLeague, overviewLeagues]);
 
   const activeYearSummary = useMemo(
     () => (year ? yearSummaries.find((s) => s.year === year) ?? null : null),
@@ -1021,20 +1049,23 @@ export function ResultsPage() {
   );
 
   if (isLoading) {
-    return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="py-12 text-center text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
-          Loading results…
-        </div>
-      </main>
-    );
+    return <ResultsLoadingState year={year} />;
   }
 
   if (error) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="apple-card p-8 text-sm text-[#1D1D1F] dark:text-[#F5F5F7]">
-          Unable to load match results: {error instanceof Error ? error.message : 'Unknown error'}
+      <main className="min-h-screen bg-[#F5F6F3] text-[#1B2822] dark:bg-[#111312] dark:text-[#F0F2EF]">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
+          <section
+            role="alert"
+            className="border-l-2 border-[#9B4B3F] py-2 pl-4 text-sm leading-6 text-[#713D35] dark:text-[#E2AAA1]"
+          >
+            <h1 className="font-medium">Results unavailable</h1>
+            <p className="mt-1">
+              Unable to load match results:{' '}
+              {error instanceof Error ? error.message : 'Unknown error'}
+            </p>
+          </section>
         </div>
       </main>
     );
@@ -1050,7 +1081,9 @@ export function ResultsPage() {
         activeLeague={activeOverviewLeague}
         seasons={overviewYearSummaries}
         leagueLogos={leagueLogosByKey}
-        onSelectLeague={(key) => setSearchParams({ league: key }, { replace: true })}
+        onSelectLeague={(key) =>
+          setSearchParams(key ? { league: key } : {}, { replace: true })
+        }
       />
     );
   }

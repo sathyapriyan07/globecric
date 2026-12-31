@@ -15,6 +15,7 @@ const providerRequestSchema = z.object({
   provider: z.enum(['cricsheet', 'cricapi', 'custom_provider', 'espncricinfo_authorized', 'cricbuzz_scraper']),
   endpoint: z.string().trim().min(1).max(600),
   query: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  rawJson: z.boolean().optional(),
 });
 
 function isPrivateOrDisallowedHost(hostname: string): boolean {
@@ -280,7 +281,12 @@ async function createServer() {
       return;
     }
 
-    const { provider, endpoint, query } = parsed.data;
+    const { provider, endpoint, query, rawJson } = parsed.data;
+    if (rawJson && provider !== 'cricsheet') {
+      res.status(400).json({ error: 'Raw JSON responses are only available for Cricsheet.' });
+      return;
+    }
+
     const config = resolveProviderConfig(provider);
     if (!config) {
       res.status(400).json({
@@ -331,6 +337,11 @@ async function createServer() {
         data = JSON.parse(rawText);
       } catch {
         res.status(502).json({ error: 'Upstream provider did not return valid JSON' });
+        return;
+      }
+
+      if (rawJson) {
+        res.type('application/json').send(rawText);
         return;
       }
 

@@ -39,8 +39,7 @@ export function FeaturedCompetitionsSection() {
       id: `league-${league.id}`,
       name: league.name,
       code: league.code,
-      detail: [league.country, league.format, league.season].filter(Boolean).join(' · '),
-      teamCount: league.team_count,
+      detail: league.country,
       isActive: league.is_active,
       imageUrl: league.logo_url,
       to: `/leagues/${encodeURIComponent(league.code)}`,
@@ -50,8 +49,7 @@ export function FeaturedCompetitionsSection() {
       id: `tournament-${tournament.id}`,
       name: tournament.name,
       code: tournament.short_code,
-      detail: [tournament.format, tournament.season].filter(Boolean).join(' · '),
-      teamCount: tournament.teams?.length ?? 0,
+      detail: '',
       isActive: tournament.is_active,
       imageUrl: tournament.teams?.find((team) => team.logo_url)?.logo_url ?? null,
       to: '/leagues',
@@ -85,21 +83,19 @@ export function FeaturedCompetitionsSection() {
                   className="flex h-full flex-col p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769aa]"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted/40">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center">
                       {imageUrl ? (
-                        <img src={imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-8 w-8 object-contain" />
+                        <img src={imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-11 w-11 object-contain" />
                       ) : (
                         <span className="font-display text-xs font-semibold text-muted-foreground">{competition.code.slice(0, 4)}</span>
                       )}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">{competition.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">{competition.detail || competition.code}</p>
+                      {competition.detail && (
+                        <p className="truncate text-xs text-muted-foreground">{competition.detail}</p>
+                      )}
                     </div>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-                    <span>{competition.teamCount} teams</span>
-                    <span>{competition.isActive ? 'Active' : 'Archive'}</span>
                   </div>
                 </Link>
               </SpotlightCard>
@@ -129,19 +125,24 @@ export function FeaturedPlayersSection() {
             <SpotlightCard
               key={player.id}
               theme={theme}
-              className="min-w-[220px] max-w-[260px] snap-start flex-1"
+              className="aspect-square min-w-[220px] max-w-[220px] snap-start"
             >
               <Link
                 to={`/players/${player.id}`}
-                className="flex h-full items-center gap-3 p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769aa]"
+                className="flex h-full flex-col items-start gap-4 p-4 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1769aa]"
               >
-                <PlayerAvatar name={player.name} imageUrl={player.image_url} size="lg" accentHex="#3e6952" />
-                <span className="min-w-0">
+                <PlayerAvatar
+                  name={player.name}
+                  imageUrl={player.card_image_url || player.image_url}
+                  size="xl"
+                  accentHex="#3e6952"
+                />
+                <span className="mt-auto block min-w-0 w-full">
                   <span className="block truncate text-sm font-medium text-foreground">{player.name}</span>
-                  <span className="mt-1 block truncate text-xs text-muted-foreground">
+                  <span className="mt-2 block truncate border-t border-border pt-2 text-xs text-foreground">
                     {[player.nationality, player.role, player.team?.short_code].filter(Boolean).join(' · ')}
                   </span>
-                  <span className="mt-2 block truncate text-xs text-[#526158] dark:text-[#bdc6bf]">
+                  <span className="mt-2 block truncate border-t border-border pt-2 text-xs text-foreground">
                     {player.overall_rating !== null
                       ? `Rating ${player.overall_rating}`
                       : `${player.t20_runs} T20 runs · ${player.t20_wickets} wickets`}

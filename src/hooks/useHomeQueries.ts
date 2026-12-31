@@ -544,6 +544,7 @@ export interface HomeFeaturedPlayer {
   nationality: string;
   role: string;
   image_url: string | null;
+  card_image_url: string | null;
   overall_rating: number | null;
   t20_runs: number;
   t20_wickets: number;
@@ -556,18 +557,39 @@ export function useHomeFeaturedPlayers() {
     enabled: isSupabaseConfigured,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await getSupabase()
+      const baseColumns =
+        'id, name, nationality, role, image_url, overall_rating, t20_runs, t20_wickets, team:teams!players_team_id_fkey(name, short_code)';
+      const withCardImage = await getSupabase()
         .from('players')
-        .select('id, name, nationality, role, image_url, overall_rating, t20_runs, t20_wickets, team:teams!players_team_id_fkey(name, short_code)')
+        .select(
+          'id, name, nationality, role, image_url, card_image_url, overall_rating, t20_runs, t20_wickets, team:teams!players_team_id_fkey(name, short_code)'
+        )
         .eq('is_active', true)
         .order('overall_rating', { ascending: false })
         .order('t20_runs', { ascending: false })
         .limit(8);
-      if (error) throw new Error(error.message);
+      let data: unknown[] | null = withCardImage.data;
+      let errorMessage = withCardImage.error?.message;
+
+      if (errorMessage?.toLowerCase().includes('card_image_url')) {
+        const fallback = await getSupabase()
+          .from('players')
+          .select(baseColumns)
+          .eq('is_active', true)
+          .order('overall_rating', { ascending: false })
+          .order('t20_runs', { ascending: false })
+          .limit(8);
+        data = fallback.data;
+        errorMessage = fallback.error?.message;
+      }
+
+      if (errorMessage) throw new Error(errorMessage);
       return ((data ?? []) as Array<Omit<HomeFeaturedPlayer, 'team'> & {
+        card_image_url?: string | null;
         team: HomeFeaturedPlayer['team'] | HomeFeaturedPlayer['team'][];
       }>).map((player) => ({
         ...player,
+        card_image_url: player.card_image_url ?? null,
         team: oneRelated(player.team),
       }));
     },

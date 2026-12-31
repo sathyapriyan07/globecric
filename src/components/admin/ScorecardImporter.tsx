@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   AlertTriangle,
@@ -45,11 +45,11 @@ import {
 } from '../../lib/resultsLeague';
 import {
   buildMatchPlayerPlan,
+  getCandidatePlayerSuggestions,
   type PlayerIdentityResolutionRow,
 } from '../../lib/playerMatcher';
 import type { AggregationMode } from '../../lib/playerStatsEngine';
 import {
-  parseCricsheetJson,
   parseProviderScorecardPayload,
   parseSpreadsheetScorecards,
 } from '../../lib/scorecardParsers';
@@ -60,6 +60,57 @@ import type {
   NormalizedScorecardPayload,
   PlayerRole,
 } from '../../types/database';
+import type {
+  ScorecardImportWorkerRequest,
+  ScorecardImportWorkerResponse,
+} from '../../workers/scorecardImportWorker';
+
+type ScorecardParseProgress = {
+  fileName: string;
+  fileIndex: number;
+  fileCount: number;
+  matchesParsed: number;
+};
+
+function parseJsonInWorker(
+  request: ScorecardImportWorkerRequest,
+  onProgress: (progress: ScorecardParseProgress) => void
+): Promise<NormalizedScorecardPayload[][]> {
+  const worker = new Worker(
+    new URL('../../workers/scorecardImportWorker.ts', import.meta.url),
+    { type: 'module' }
+  );
+  const cardsByFile = new Map<number, NormalizedScorecardPayload[]>();
+
+  return new Promise((resolve, reject) => {
+    worker.onmessage = (event: MessageEvent<ScorecardImportWorkerResponse>) => {
+      const message = event.data;
+      if (message.type === 'batch') {
+        const cards = cardsByFile.get(message.fileIndex) ?? [];
+        cards.push(...message.cards);
+        cardsByFile.set(message.fileIndex, cards);
+      } else if (message.type === 'progress') {
+        onProgress(message);
+      } else if (message.type === 'error') {
+        reject(new Error(`${message.fileName}: ${message.message}`));
+      } else {
+        const fileCount = request.files?.length ?? 1;
+        resolve(
+          Array.from({ length: fileCount }, (_, index) =>
+            cardsByFile.get(index + 1) ?? []
+          )
+        );
+      }
+    };
+    worker.onerror = (event) => {
+      reject(new Error(event.message || 'The scorecard parser worker failed.'));
+    };
+    worker.onmessageerror = () => {
+      reject(new Error('The scorecard parser worker returned an unreadable result.'));
+    };
+    worker.postMessage(request);
+  }).finally(() => worker.terminate());
+}
 
 const IMPORT_SCOPES: Array<{ value: ImportScope; label: string }> = [
   { value: 'individual', label: 'Individual Match' },
@@ -143,6 +194,7 @@ export function ScorecardImporter() {
   const [rawJsonInput, setRawJsonInput] = useState('');
   const [isFetchingSource, setIsFetchingSource] = useState(false);
   const [sourceError, setSourceError] = useState<string | null>(null);
+  const [parseProgress, setParseProgress] = useState<ScorecardParseProgress | null>(null);
 
   const [parsedMatches, setParsedMatches] = useState<NormalizedScorecardPayload[]>([]);
   const [selectedMatchKeys, setSelectedMatchKeys] = useState<Set<string>>(new Set());
@@ -151,6 +203,7 @@ export function ScorecardImporter() {
   // Step 2 Match Selection filters
   const [matchYearFilter, setMatchYearFilter] = useState<string>('all');
   const [matchSearch, setMatchSearch] = useState<string>('');
+  const deferredMatchSearch = useDeferredValue(matchSearch);
   const [matchDupFilter, setMatchDupFilter] = useState<'all' | 'new' | 'existing'>('all');
   const [visibleMatchLimit, setVisibleMatchLimit] = useState<number>(200);
 
@@ -159,6 +212,9 @@ export function ScorecardImporter() {
     Record<string, string | null>
   >({});
   const [identityFilter, setIdentityFilter] = useState<'all' | 'review' | 'matched'>('all');
+  const [visibleIdentityLimit, setVisibleIdentityLimit] = useState(40);
+  const [playerDirectorySearch, setPlayerDirectorySearch] = useState('');
+  const deferredPlayerDirectorySearch = useDeferredValue(playerDirectorySearch);
 
   // Create Player Inline Modal
   const [quickCreateTarget, setQuickCreateTarget] = useState<{
@@ -188,6 +244,8 @@ export function ScorecardImporter() {
   const [jobResult, setJobResult] = useState<RunImportJobResult | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const lastParseProgressUpdateRef = useRef(Number.NEGATIVE_INFINITY);
+  const lastImportProgressUpdateRef = useRef(Number.NEGATIVE_INFINITY);
 
   const availableDataSources = useMemo(() => {
     return DATA_SOURCES.filter((src) => {
@@ -212,6 +270,11 @@ export function ScorecardImporter() {
     [tournaments, tournamentId]
   );
 
+  const playersById = useMemo(
+    () => new Map(players.map((player) => [player.id, player])),
+    [players]
+  );
+
   const selectedPayloads = useMemo(
     () =>
       parsedMatches.filter((m) =>
@@ -220,24 +283,35 @@ export function ScorecardImporter() {
     [parsedMatches, selectedMatchKeys]
   );
 
-  const identityPlan: PlayerIdentityResolutionRow[] = useMemo(() => {
-    if (selectedPayloads.length === 0) return [];
-    const basePlan = buildMatchPlayerPlan(
+  const baseIdentityPlan: PlayerIdentityResolutionRow[] = useMemo(() => {
+    if (step < 3 || selectedPayloads.length === 0) return [];
+    const plan = buildMatchPlayerPlan(
       selectedPayloads,
       players,
       externalIds,
-      dataSource
+      dataSource,
+      false
     );
-    return basePlan.map((row) => {
-      if (row.key in manualResolutions) {
-        return {
-          ...row,
-          matchedPlayerId: manualResolutions[row.key] ?? null,
-        };
-      }
-      return row;
+    return plan.map((row, index) => {
+      if (index >= visibleIdentityLimit || row.matchedPlayerId) return row;
+      const candidates = getCandidatePlayerSuggestions(row.externalName, players, 5);
+      return {
+        ...row,
+        candidates,
+        status: candidates.length > 0 ? 'ambiguous' as const : row.status,
+      };
     });
-  }, [selectedPayloads, players, externalIds, dataSource, manualResolutions]);
+  }, [step, selectedPayloads, players, externalIds, dataSource, visibleIdentityLimit]);
+
+  const identityPlan = useMemo(
+    () =>
+      baseIdentityPlan.map((row) =>
+        row.key in manualResolutions
+          ? { ...row, matchedPlayerId: manualResolutions[row.key] ?? null }
+          : row
+      ),
+    [baseIdentityPlan, manualResolutions]
+  );
 
   const unresolvedIdentityCount = identityPlan.filter(
     (r) => !r.matchedPlayerId
@@ -252,6 +326,19 @@ export function ScorecardImporter() {
     }
     return identityPlan;
   }, [identityPlan, identityFilter]);
+
+  const visibleIdentityRows = useMemo(
+    () => filteredIdentityRows.slice(0, visibleIdentityLimit),
+    [filteredIdentityRows, visibleIdentityLimit]
+  );
+
+  const playerDirectoryResults = useMemo(() => {
+    const term = deferredPlayerDirectorySearch.trim().toLowerCase();
+    if (!term) return [];
+    return players
+      .filter((player) => player.name.toLowerCase().includes(term))
+      .slice(0, 20);
+  }, [players, deferredPlayerDirectorySearch]);
 
   const getMatchYear = (m: NormalizedScorecardPayload): string => {
     const dateMatch = (m.match_date ?? '').match(/^(\d{4})/);
@@ -270,7 +357,7 @@ export function ScorecardImporter() {
   }, [parsedMatches]);
 
   const filteredMatches = useMemo(() => {
-    const term = matchSearch.trim().toLowerCase();
+    const term = deferredMatchSearch.trim().toLowerCase();
     return parsedMatches
       .filter((m) => {
         if (matchYearFilter !== 'all' && getMatchYear(m) !== matchYearFilter) {
@@ -287,7 +374,7 @@ export function ScorecardImporter() {
         return true;
       })
       .sort((a, b) => (b.match_date || '').localeCompare(a.match_date || ''));
-  }, [parsedMatches, matchYearFilter, matchSearch, matchDupFilter, existingDuplicateSet]);
+  }, [parsedMatches, matchYearFilter, deferredMatchSearch, matchDupFilter, existingDuplicateSet]);
 
   const loadScorecardsIntoState = (cards: NormalizedScorecardPayload[]) => {
     setParsedMatches(cards);
@@ -297,6 +384,8 @@ export function ScorecardImporter() {
     setMatchSearch('');
     setMatchDupFilter('all');
     setVisibleMatchLimit(200);
+    setVisibleIdentityLimit(40);
+    setPlayerDirectorySearch('');
     setManualResolutions({});
     setJobResult(null);
     setPreviewMatchIdx(0);
@@ -307,6 +396,8 @@ export function ScorecardImporter() {
     if (!files || files.length === 0) return;
     setSourceError(null);
     setIsFetchingSource(true);
+    setParseProgress(null);
+    lastParseProgressUpdateRef.current = Number.NEGATIVE_INFINITY;
     try {
       const allCards: NormalizedScorecardPayload[] = [];
       const context = {
@@ -318,19 +409,34 @@ export function ScorecardImporter() {
         defaultFormat,
       };
 
-      for (const file of Array.from(files)) {
-        const lower = file.name.toLowerCase();
-        if (lower.endsWith('.json')) {
-          const text = await file.text();
-          const json = JSON.parse(text);
-          if (dataSource === 'cricsheet' || json?.info) {
-            allCards.push(...parseCricsheetJson(json, context));
-          } else {
-            allCards.push(...parseProviderScorecardPayload(dataSource, json, context));
+      const selectedFiles = Array.from(files);
+      const jsonFiles = selectedFiles.filter((file) =>
+        file.name.toLowerCase().endsWith('.json')
+      );
+      let parsedJsonCards: NormalizedScorecardPayload[][] = [];
+      if (jsonFiles.length > 0) {
+        parsedJsonCards = await parseJsonInWorker(
+          { files: jsonFiles, dataSource, context },
+          (progress) => {
+            const now = performance.now();
+            if (now - lastParseProgressUpdateRef.current >= 250) {
+              lastParseProgressUpdateRef.current = now;
+              setParseProgress(progress);
+            }
           }
+        );
+      }
+
+      let jsonFileIndex = 0;
+      for (const file of selectedFiles) {
+        if (file.name.toLowerCase().endsWith('.json')) {
+          for (const card of parsedJsonCards[jsonFileIndex] ?? []) {
+            allCards.push(card);
+          }
+          jsonFileIndex += 1;
         } else {
           const cards = await parseSpreadsheetScorecards(file, context);
-          allCards.push(...cards);
+          for (const card of cards) allCards.push(card);
         }
       }
       loadScorecardsIntoState(allCards);
@@ -339,15 +445,18 @@ export function ScorecardImporter() {
         err instanceof Error ? err.message : 'Failed to parse uploaded scorecard file(s)'
       );
     } finally {
+      setParseProgress(null);
       setIsFetchingSource(false);
     }
   };
 
-  const handleParseRawJson = () => {
+  const handleParseRawJson = async () => {
     if (!rawJsonInput.trim()) return;
     setSourceError(null);
+    setIsFetchingSource(true);
+    setParseProgress(null);
+    lastParseProgressUpdateRef.current = Number.NEGATIVE_INFINITY;
     try {
-      const parsed = JSON.parse(rawJsonInput);
       const context = {
         dataSource,
         leagueId: leagueId || null,
@@ -356,15 +465,24 @@ export function ScorecardImporter() {
         defaultSeason: season,
         defaultFormat,
       };
-      const cards =
-        dataSource === 'cricsheet' || parsed?.info
-          ? parseCricsheetJson(parsed, context)
-          : parseProviderScorecardPayload(dataSource, parsed, context);
+      const [cards] = await parseJsonInWorker(
+        { rawText: rawJsonInput, dataSource, context },
+        (progress) => {
+          const now = performance.now();
+          if (now - lastParseProgressUpdateRef.current >= 250) {
+            lastParseProgressUpdateRef.current = now;
+            setParseProgress(progress);
+          }
+        }
+      );
       loadScorecardsIntoState(cards);
     } catch (err) {
       setSourceError(
         err instanceof Error ? err.message : 'Invalid scorecard JSON payload'
       );
+    } finally {
+      setParseProgress(null);
+      setIsFetchingSource(false);
     }
   };
 
@@ -375,6 +493,8 @@ export function ScorecardImporter() {
     }
     setSourceError(null);
     setIsFetchingSource(true);
+    setParseProgress(null);
+    lastParseProgressUpdateRef.current = Number.NEGATIVE_INFINITY;
     try {
       const proxyProvider =
         dataSource === 'cricapi' ||
@@ -383,10 +503,6 @@ export function ScorecardImporter() {
           ? dataSource
           : 'cricsheet';
 
-      const payload = await fetchFromProviderProxy({
-        provider: proxyProvider,
-        endpoint: providerEndpoint.trim(),
-      });
       const context = {
         dataSource,
         leagueId: leagueId || null,
@@ -395,6 +511,26 @@ export function ScorecardImporter() {
         defaultSeason: season,
         defaultFormat,
       };
+      const payload = await fetchFromProviderProxy({
+        provider: proxyProvider,
+        endpoint: providerEndpoint.trim(),
+        rawJson: proxyProvider === 'cricsheet',
+      });
+      if (payload instanceof Blob) {
+        const cards = await parseJsonInWorker(
+          { rawBlob: payload, dataSource, context },
+          (progress) => {
+            const now = performance.now();
+            if (now - lastParseProgressUpdateRef.current >= 250) {
+              lastParseProgressUpdateRef.current = now;
+              setParseProgress(progress);
+            }
+          }
+        );
+        loadScorecardsIntoState(cards[0] ?? []);
+        return;
+      }
+
       const cards = parseProviderScorecardPayload(dataSource, payload, context);
       loadScorecardsIntoState(cards);
     } catch (err) {
@@ -402,6 +538,7 @@ export function ScorecardImporter() {
         err instanceof Error ? err.message : 'Unable to fetch scorecards from provider'
       );
     } finally {
+      setParseProgress(null);
       setIsFetchingSource(false);
     }
   };
@@ -619,7 +756,16 @@ export function ScorecardImporter() {
         tournaments,
         batchSize: 5,
         signal: controller.signal,
-        onProgress: (p) => setBatchProgress(p),
+        onProgress: (progress) => {
+          const now = Date.now();
+          if (
+            progress.processed === progress.total ||
+            now - lastImportProgressUpdateRef.current >= 250
+          ) {
+            lastImportProgressUpdateRef.current = now;
+            setBatchProgress(progress);
+          }
+        },
       });
 
       setJobResult(result);
@@ -627,10 +773,15 @@ export function ScorecardImporter() {
       if (autoAggregate && (result.imported > 0 || result.updated > 0)) {
         const statsRes = await recalcStats.mutateAsync({
           mode: aggMode,
-          onProgress: (message) =>
-            setBatchProgress((prev) =>
-              prev ? { ...prev, currentTitle: message } : null
-            ),
+          onProgress: (message) => {
+            const now = Date.now();
+            if (now - lastImportProgressUpdateRef.current >= 250) {
+              lastImportProgressUpdateRef.current = now;
+              setBatchProgress((prev) =>
+                prev ? { ...prev, currentTitle: message } : null
+              );
+            }
+          },
         });
         setBulkCreateNotice(
           `Auto-calculated & updated player stats for ${statsRes.playersAffected} players across ${statsRes.completedMatchesCount} completed matches.`
@@ -856,6 +1007,12 @@ export function ScorecardImporter() {
             <h3 className="font-display text-lg font-semibold text-[#1D1D1F]">
               Upload or Retrieve Scorecard Payloads
             </h3>
+            {parseProgress && (
+              <p role="status" className="text-xs text-[#6E6E73]">
+                Parsing {parseProgress.fileName} ({parseProgress.fileIndex}/
+                {parseProgress.fileCount}) · {parseProgress.matchesParsed} matches processed
+              </p>
+            )}
 
             {(dataSource === 'cricsheet' ||
               dataSource === 'excel' ||
@@ -889,6 +1046,7 @@ export function ScorecardImporter() {
                       : '.csv,text/csv'
                   }
                   className="hidden"
+                  disabled={isFetchingSource}
                   onChange={(e) => handleFileUpload(e.target.files)}
                 />
               </label>
@@ -955,11 +1113,11 @@ export function ScorecardImporter() {
                 />
                 <button
                   type="button"
-                  disabled={!rawJsonInput.trim()}
+                  disabled={!rawJsonInput.trim() || isFetchingSource}
                   onClick={handleParseRawJson}
                   className="apple-btn-secondary rounded-xl px-4 py-2 text-xs disabled:opacity-40"
                 >
-                  Parse JSON Payload
+                  {isFetchingSource ? 'Parsing JSON…' : 'Parse JSON Payload'}
                 </button>
               </div>
             )}
@@ -1203,7 +1361,10 @@ export function ScorecardImporter() {
                   <button
                     key={f}
                     type="button"
-                    onClick={() => setIdentityFilter(f)}
+                      onClick={() => {
+                        setIdentityFilter(f);
+                        setVisibleIdentityLimit(40);
+                      }}
                     className={`px-2.5 py-1 rounded-md font-semibold capitalize ${
                       identityFilter === f
                         ? 'bg-[#1D1D1F] text-white'
@@ -1257,6 +1418,16 @@ export function ScorecardImporter() {
                 </>
               )}
             </span>
+            <label className="inline-flex items-center gap-2 font-medium text-[#1D1D1F]">
+              <span>Search all players</span>
+              <input
+                type="search"
+                value={playerDirectorySearch}
+                onChange={(event) => setPlayerDirectorySearch(event.target.value)}
+                placeholder="Player name"
+                className="w-40 rounded-lg border border-black/10 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </label>
             <label className="inline-flex items-center gap-2 font-medium text-[#1D1D1F] cursor-pointer">
               <input
                 type="checkbox"
@@ -1290,7 +1461,17 @@ export function ScorecardImporter() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.05]">
-                {filteredIdentityRows.map((row) => (
+                {visibleIdentityRows.map((row) => {
+                  const selectedPlayer = row.matchedPlayerId
+                    ? playersById.get(row.matchedPlayerId)
+                    : undefined;
+                  const candidateIds = new Set(
+                    row.candidates.map((candidate) => candidate.player.id)
+                  );
+                  const directoryIds = new Set(
+                    playerDirectoryResults.map((player) => player.id)
+                  );
+                  return (
                   <tr key={row.key} className="hover:bg-[#F5F5F7]/40">
                     <td className="py-2.5 px-3">
                       <div className="font-semibold text-[#1D1D1F]">
@@ -1350,13 +1531,22 @@ export function ScorecardImporter() {
                             ))}
                           </optgroup>
                         )}
-                        <optgroup label="All Players">
-                          {players.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({p.role})
+                        {selectedPlayer &&
+                          !candidateIds.has(selectedPlayer.id) &&
+                          !directoryIds.has(selectedPlayer.id) && (
+                            <option value={selectedPlayer.id}>
+                              {selectedPlayer.name} ({selectedPlayer.role})
                             </option>
-                          ))}
-                        </optgroup>
+                          )}
+                        {playerDirectoryResults.length > 0 && (
+                          <optgroup label="Player search results">
+                            {playerDirectoryResults.map((player) => (
+                              <option key={player.id} value={player.id}>
+                                {player.name} ({player.role})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                       </select>
                     </td>
                     <td className="py-2.5 px-3 text-right">
@@ -1377,10 +1567,23 @@ export function ScorecardImporter() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          {filteredIdentityRows.length > visibleIdentityLimit && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleIdentityLimit((limit) => limit + 40)}
+                className="apple-btn-secondary rounded-xl px-4 py-1.5 text-xs"
+              >
+                Load next {Math.min(40, filteredIdentityRows.length - visibleIdentityLimit)} players
+                ({visibleIdentityLimit} of {filteredIdentityRows.length})
+              </button>
+            </div>
+          )}
         </div>
       )}
 

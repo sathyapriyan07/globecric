@@ -1,11 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from '../components/ui/muiIcons';
-import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Container,
+  Paper,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';
 import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
 import { PlayerAvatar } from '../components/PlayerAvatar';
-import { PlayerCardArt } from '../components/player/PlayerCardArt';
 import { NationalityFlag } from '../components/NationalityFlag';
 import { PillNavTabs } from '../components/ui/PillNavTabs';
 import { SetupBanner } from '../components/SetupBanner';
@@ -18,7 +34,6 @@ import {
 } from '../hooks/useMatchQueries';
 import { useLeagues, usePlayers, useTeams } from '../hooks/useQueries';
 import { ROLE_META, ROLES_ORDER } from '../lib/constants';
-import { getDisplayCompetitionName } from '../lib/resultsLeague';
 import { isSupabaseConfigured } from '../lib/supabase';
 import type { CricketMatch, Team } from '../types/database';
 
@@ -820,6 +835,30 @@ export function TeamDetailPage() {
     () => teams.filter((t) => t.league_id === team?.league_id && t.id !== team?.id),
     [teams, team]
   );
+  const headToHeadRows = useMemo(() => {
+    if (!team) return [];
+    return leagueTeams
+      .map((opponent) => {
+        const meetings = allMatches.filter(
+          (match) =>
+            match.status === 'Completed' &&
+            isTeamInMatch(match, team) &&
+            isTeamInMatch(match, opponent)
+        );
+        const wins = meetings.filter((match) => teamWonMatch(match, team)).length;
+        const losses = meetings.filter((match) => teamLostMatch(match, team)).length;
+        return {
+          opponent,
+          played: meetings.length,
+          wins,
+          losses,
+          tiesAndNoResults: meetings.length - wins - losses,
+          winPercentage: meetings.length ? ((wins / meetings.length) * 100).toFixed(1) : '0.0',
+        };
+      })
+      .filter((row) => row.played > 0)
+      .sort((a, b) => b.played - a.played || a.opponent.name.localeCompare(b.opponent.name));
+  }, [allMatches, leagueTeams, team]);
   const matchCardsByYear = useMemo(() => {
     if (!team) return [];
     const groups = new Map<string, CricketMatch[]>();
@@ -966,18 +1005,48 @@ export function TeamDetailPage() {
         </div>
       </div>
 
-      <header className="border-b border-border px-4 py-2.5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-sm border-l-2 bg-surface-raised" style={{ borderColor: accent }}>
-            {team.logo_url
-              ? <img src={team.logo_url} alt={team.name} className="h-8 w-8 object-contain" />
-              : <span className="text-[10px] font-bold" style={{ color: accent }}>{team.short_code}</span>}
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold leading-tight text-foreground sm:text-lg">{team.name}</h1>
-            <div aria-hidden="true" className="h-2" />
-          </div>
-        </div>
+      <header className="px-3 py-4 sm:px-6 sm:py-5">
+        <Box
+          component="section"
+          aria-labelledby="team-detail-title"
+          sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: { xs: 1.5, sm: 2 }, textAlign: 'center' }}
+        >
+          {team.logo_url ? (
+            <img
+              src={team.logo_url}
+              alt=""
+              aria-hidden="true"
+              className="h-20 w-20 shrink-0 object-contain sm:h-28 sm:w-28"
+              loading="eager"
+            />
+          ) : (
+            <Typography
+              aria-hidden="true"
+              sx={{
+                display: 'grid',
+                width: { xs: 80, sm: 112 },
+                height: { xs: 80, sm: 112 },
+                flexShrink: 0,
+                placeItems: 'center',
+                color: accent,
+                fontSize: { xs: 18, sm: 24 },
+                fontWeight: 700,
+              }}
+            >
+              {team.short_code}
+            </Typography>
+          )}
+          <Box sx={{ minWidth: 0, width: '100%' }}>
+            <Typography
+              id="team-detail-title"
+              component="h1"
+              variant="h4"
+              sx={{ fontSize: { xs: 22, sm: 32 }, lineHeight: 1.15, overflowWrap: 'anywhere' }}
+            >
+              {team.name}
+            </Typography>
+          </Box>
+        </Box>
       </header>
 
       {/* Tab bar */}
@@ -1026,6 +1095,54 @@ export function TeamDetailPage() {
                 ))}
               </div>
             )}
+
+            <section aria-labelledby="team-head-to-head-title" className="space-y-2 pt-3">
+              <Typography id="team-head-to-head-title" component="h2" variant="h6">
+                Head-to-head
+              </Typography>
+              {matchesLoading ? (
+                <Skeleton variant="rounded" height={160} />
+              ) : matchesError ? (
+                <Typography variant="body2" color="text.secondary">
+                  Head-to-head records are unavailable right now.
+                </Typography>
+              ) : headToHeadRows.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  No completed matches against other teams in this league yet.
+                </Typography>
+              ) : (
+                <TableContainer component={Paper} variant="outlined">
+                  <Table size="small" aria-label={`${team.name} head-to-head records`} sx={{ minWidth: 540 }}>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Opponent</TableCell>
+                        <TableCell align="right">Played</TableCell>
+                        <TableCell align="right">Wins</TableCell>
+                        <TableCell align="right">Losses</TableCell>
+                        <TableCell align="right">T / NR</TableCell>
+                        <TableCell align="right">Win %</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {headToHeadRows.map((row) => (
+                        <TableRow key={row.opponent.id} hover>
+                          <TableCell component="th" scope="row">
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {row.opponent.name}
+                            </Typography>
+                          </TableCell>
+                          <TableCell align="right">{row.played}</TableCell>
+                          <TableCell align="right">{row.wins}</TableCell>
+                          <TableCell align="right">{row.losses}</TableCell>
+                          <TableCell align="right">{row.tiesAndNoResults}</TableCell>
+                          <TableCell align="right">{row.winPercentage}%</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </section>
           </section>
         )}
 
@@ -1065,24 +1182,43 @@ export function TeamDetailPage() {
                     <h3 className="font-display text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {ROLE_META[group.role].fullName}
                     </h3>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                       {group.players.map((player) => (
-                        <Link
+                        <Card
                           key={player.id}
-                          to={`/players/${player.id}`}
-                          className="group relative block overflow-hidden bg-transparent"
+                          variant="outlined"
+                          sx={{ borderRadius: 2, overflow: 'hidden' }}
                         >
-                          <PlayerCardArt
-                            name={player.full_name?.trim() || player.name}
-                            role={ROLE_META[player.role].fullName}
-                            avatarUrl={player.card_image_url}
-                            teamColor={accent}
-                            className="h-24 w-full transition-[filter] group-hover:brightness-110 sm:h-28"
-                          />
-                          {player.is_overseas && (
-                            <span className="absolute right-1.5 top-1.5 z-40 text-[10px] text-white drop-shadow">✈️</span>
-                          )}
-                        </Link>
+                          <CardActionArea component={Link} to={`/players/${player.id}`}>
+                            <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                              <PlayerAvatar
+                                name={player.full_name?.trim() || player.name}
+                                imageUrl={player.card_image_url || player.image_url}
+                                accentHex={accent}
+                                size="md"
+                                shape="circle"
+                                fallbackToPlayerPlaceholder
+                              />
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Typography
+                                  variant="subtitle2"
+                                  sx={{ fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' }}
+                                  className="line-clamp-2"
+                                >
+                                  {player.full_name?.trim() || player.name}
+                                </Typography>
+                                <Typography
+                                  variant="body2"
+                                  color="text.secondary"
+                                  sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, fontSize: 12 }}
+                                >
+                                  <NationalityFlag nationality={player.nationality} size="xs" />
+                                  <span className="truncate">{player.nationality || 'Unknown'}</span>
+                                </Typography>
+                              </Box>
+                            </CardContent>
+                          </CardActionArea>
+                        </Card>
                       ))}
                     </div>
                   </section>

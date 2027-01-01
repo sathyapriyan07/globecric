@@ -89,18 +89,6 @@ export function PlayerTeamPerformanceStack({
 
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const node = ref.current;
-    if (!node) return;
-    const outside = (event: PointerEvent) => {
-      if (!node.contains(event.target as Node)) setExpanded(false);
-    };
-    const doc = node.ownerDocument;
-    doc.addEventListener('pointerdown', outside);
-    return () => doc.removeEventListener('pointerdown', outside);
-  }, [open]);
-
   if (!selected) return null;
 
   const closedWidth = size + step * (limit - 1);
@@ -377,7 +365,6 @@ export function PlayerTeamPerformanceStack({
 export function PlayerTeamSeasonStack({ teams }: { teams: PlayerTeamSummary[] }) {
   const [expanded, setExpanded] = useState(false);
   const [failedLogoUrls, setFailedLogoUrls] = useState<Set<string>>(() => new Set());
-  const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const count = teams.length;
@@ -393,23 +380,10 @@ export function PlayerTeamSeasonStack({ teams }: { teams: PlayerTeamSummary[] })
     : { duration: 0 };
   const open = expanded && count > 0;
 
-  useEffect(() => {
-    if (!open) return;
-    const node = ref.current;
-    if (!node) return;
-    const outside = (event: PointerEvent) => {
-      if (!node.contains(event.target as Node)) setExpanded(false);
-    };
-    const doc = node.ownerDocument;
-    doc.addEventListener('pointerdown', outside);
-    return () => doc.removeEventListener('pointerdown', outside);
-  }, [open]);
-
   if (!count) return null;
 
   return (
     <div
-      ref={ref}
       className="player-team-stack"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {

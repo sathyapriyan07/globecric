@@ -122,9 +122,6 @@ export function TeamsPage() {
       ) : (
         <Box component="section" aria-label="Teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 2 }}>
           {filteredTeams.map((team) => {
-            const color = team.color_hex?.startsWith('#')
-              ? team.color_hex
-              : `#${team.color_hex ?? '1a1a2e'}`;
             const league = leagues.find((item) => item.id === team.league_id);
             return (
               <Card
@@ -134,7 +131,6 @@ export function TeamsPage() {
               >
                 <CardActionArea component={Link} to={`/teams/${team.id}`}>
                   <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 88, px: 2 }}>
-                    <Box aria-hidden="true" sx={{ height: 40, width: 4, flexShrink: 0, borderRadius: 2, bgcolor: color }} />
                     <Box sx={{ width: 48, height: 48, flexShrink: 0, display: 'grid', placeItems: 'center', borderRadius: 2, bgcolor: 'action.hover' }}>
                       <TeamEmblem team={team} size="sm" />
                     </Box>

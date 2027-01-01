@@ -6,6 +6,7 @@ interface PlayerAvatarProps {
   imageUrl?: string | null;
   accentHex?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  shape?: 'rounded' | 'circle';
   bare?: boolean;
   fallbackToPlayerPlaceholder?: boolean;
 }
@@ -22,6 +23,7 @@ export function PlayerAvatar({
   imageUrl,
   accentHex = '#007AFF',
   size = 'md',
+  shape = 'rounded',
   bare = false,
   fallbackToPlayerPlaceholder = false,
 }: PlayerAvatarProps) {
@@ -56,14 +58,14 @@ export function PlayerAvatar({
             if (usingPlaceholder) setFallbackFailed(true);
             else setFailed(true);
           }}
-          className={`${dims} shrink-0 bg-transparent object-contain object-bottom select-none`}
+          className={`${dims} shrink-0 ${shape === 'circle' ? 'rounded-full' : ''} bg-transparent object-contain object-bottom select-none`}
         />
       );
     }
 
     return (
       <div
-        className={`${dims} shrink-0 rounded-xl border border-black/[0.08] bg-[#F5F5F7] overflow-hidden flex items-end justify-center`}
+        className={`${dims} shrink-0 ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'} border border-black/[0.08] bg-[#F5F5F7] overflow-hidden flex items-end justify-center`}
       >
         <img
           src={src}
@@ -85,7 +87,7 @@ export function PlayerAvatar({
     <div
       className={`${
         bare ? 'w-12 h-12 sm:w-14 sm:h-14 mb-1 sm:mb-2 text-sm sm:text-base' : dims
-      } shrink-0 rounded-xl border border-black/[0.08] flex items-center justify-center font-display text-white select-none shadow-xs`}
+      } shrink-0 ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'} border border-black/[0.08] flex items-center justify-center font-display text-white select-none shadow-xs`}
       style={{ backgroundColor: accentHex === '#FFE500' ? '#007AFF' : accentHex }}
       aria-label={name}
     >

@@ -470,7 +470,7 @@ export function useHomeGlobalSearch(search: string, category: HomeSearchCategory
             };
           });
 
-          const appearances = ((appearancesResult.data ?? []) as Array<{
+          const appearanceRows = ((appearancesResult.data ?? []) as Array<{
             player_name: string; runs: number; balls: number;
             match: {
               id: string; home_team_name: string; away_team_name: string; match_date: string; format: string;
@@ -483,12 +483,29 @@ export function useHomeGlobalSearch(search: string, category: HomeSearchCategory
             }>;
           }>).map((row) => ({ ...row, match: oneRelated(row.match) }))
             .filter((row): row is typeof row & { match: NonNullable<typeof row.match> } => Boolean(row.match))
+            .sort((a, b) => b.match.match_date.localeCompare(a.match.match_date));
+          const appearancesByPlayerMatch = new Map<string, (typeof appearanceRows)[number]>();
+          for (const row of appearanceRows) {
+            const key = `${row.match.id}-${row.player_name.trim().toLowerCase()}`;
+            const existing = appearancesByPlayerMatch.get(key);
+            if (existing) {
+              existing.runs += Number(row.runs) || 0;
+              existing.balls += Number(row.balls) || 0;
+            } else {
+              appearancesByPlayerMatch.set(key, {
+                ...row,
+                runs: Number(row.runs) || 0,
+                balls: Number(row.balls) || 0,
+              });
+            }
+          }
+          const appearances = [...appearancesByPlayerMatch.values()]
             .sort((a, b) => b.match.match_date.localeCompare(a.match.match_date))
             .slice(0, 5)
             .map((row) => {
               const competition = oneRelated(row.match.league) ?? oneRelated(row.match.tournament);
               return {
-                id: `${row.match.id}-${row.player_name}`,
+                id: `${row.match.id}-${row.player_name.trim().toLowerCase()}`,
                 kind: 'appearance' as const,
                 title: `${row.match.home_team_name} v ${row.match.away_team_name}`,
                 detail: `${row.player_name}: ${row.runs} (${row.balls}) · ${competition?.name ?? row.match.format}`,

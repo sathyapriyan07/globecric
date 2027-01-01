@@ -422,8 +422,8 @@ export function useYearMatchStats(year: string | undefined, matchIds: string[]) 
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const sb = getSupabase();
-      const chunkSize = 80;
-      const pageSize = 1000;
+      const chunkSize = 40;
+      const pageSize = 250;
       const batting: YearBattingRow[] = [];
       const bowling: YearBowlingRow[] = [];
 

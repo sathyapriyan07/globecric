@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, ChevronLeft, ChevronRight, ExternalLink } from '../components/ui/muiIcons';
-import { Alert, Box, Button, Container, Skeleton, Typography } from '@mui/material';
+import { Award, ChevronDown, ChevronRight, ExternalLink } from '../components/ui/muiIcons';
+import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Container,
+  Divider,
+  Skeleton,
+  Typography,
+} from '@mui/material';
 import { NationalityFlag } from '../components/NationalityFlag';
 import { expandPlayerStyleLabel } from '../components/PlayerRoleStats';
 import { SetupBanner } from '../components/SetupBanner';
@@ -37,7 +50,7 @@ import {
   getMatchLeagueInfo,
 } from '../lib/resultsLeague';
 import { isSupabaseConfigured } from '../lib/supabase';
-import type { CricketFormat, CricketMatch, League, PlayerTeamSummary } from '../types/database';
+import type { CricketFormat, CricketMatch, League, PlayerRole, PlayerTeamSummary } from '../types/database';
 
 const TEAM_SHORT_CODES: Record<string, string> = {
   'chennai super kings': 'CSK',
@@ -483,119 +496,82 @@ function getPlayerMatchResult(entry: PlayerMatchScoreEntry): 'W' | 'L' | null {
   return null;
 }
 
-function PlayerMatchPerformanceCard({
-  entry,
-  activeCraft,
-}: {
-  entry: PlayerMatchScoreEntry;
-  activeCraft: 'batting' | 'bowling';
-}) {
+function PlayerMatchScoreRow({ entry, role }: { entry: PlayerMatchScoreEntry; role: PlayerRole }) {
   const battingEntries = entry.battingEntries.filter(
     (batting) => !batting.did_not_bat && !batting.innings?.super_over
   );
-  const bowlingEntries = entry.bowlingEntries.filter(
-    (bowling) => !bowling.innings?.super_over
-  );
+  const bowlingEntries = entry.bowlingEntries.filter((bowling) => !bowling.innings?.super_over);
   const result = getPlayerMatchResult(entry);
-  const matchSummary =
-    activeCraft === 'batting'
-      ? battingEntries.length > 0
-        ? `${battingEntries.reduce((total, batting) => total + (Number(batting.runs) || 0), 0)} runs · ${battingEntries.reduce((total, batting) => total + (Number(batting.balls) || 0), 0)} balls`
-        : entry.battingEntries.some((batting) => batting.did_not_bat)
-        ? 'Did not bat'
-        : 'No batting data'
-      : bowlingEntries.length > 0
-      ? `${bowlingEntries.reduce((total, bowling) => total + (Number(bowling.wickets) || 0), 0)}/${bowlingEntries.reduce((total, bowling) => total + (Number(bowling.runs_conceded) || 0), 0)}`
-      : 'Did not bowl';
+  const showBatting = role !== 'BOWL';
+  const showBowling = role === 'AR' || role === 'BOWL';
 
   return (
-    <article className="overflow-hidden rounded-2xl bg-white shadow-[inset_0_0_0_1px_#0000000a] dark:bg-[#101012]">
-      <div className="flex items-center justify-between gap-3 px-3 py-3">
-        <span className="min-w-0">
-          <span className="block truncate text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+    <Box
+      component="article"
+      sx={{ display: 'grid', gap: 0.75, py: 1.25, '&:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}
+    >
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'start', gap: 1.5 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere', lineHeight: 1.3 }}>
             vs {entry.opponentName || 'Opponent'}
-          </span>
-          <span className="mt-0.5 block text-[10px] text-[#6E6E73] dark:text-[#A1A1AA]">
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.35 }}>
             {formatDayMonth(entry.match.match_date)} · {entry.match.match_number || 'Match'}
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          <span className="text-xs font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-            {matchSummary}
-          </span>
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', flexShrink: 0, alignItems: 'center', gap: 1 }}>
           {result && (
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                result === 'W'
-                  ? 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300'
-                  : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'
-              }`}
+            <Typography
+              variant="caption"
+              sx={{ fontWeight: 700, color: result === 'W' ? 'success.main' : 'error.main' }}
             >
               {result}
-            </span>
+            </Typography>
           )}
-        </span>
-      </div>
+          <Link
+            to={`/matches/${entry.match.id}`}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            Scorecard
+          </Link>
+        </Box>
+      </Box>
 
-      <div className="space-y-2 border-t border-black/[0.06] px-3 py-2.5 dark:border-white/[0.08]">
-        {activeCraft === 'batting' ? (
-          battingEntries.length > 0 ? (
-            battingEntries.map((batting) => {
-              const runs = Number(batting.runs) || 0;
-              const balls = Number(batting.balls) || 0;
-              const strikeRate =
-                Number(batting.strike_rate) ||
-                (balls > 0 ? (runs / balls) * 100 : 0);
-              return (
-                <div
-                  key={batting.id}
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]"
-                >
-                  <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Innings {batting.innings?.innings_number ?? '—'} · {runs}
-                    {batting.is_not_out ? '*' : ''}
-                  </span>
-                  <span className="text-[#6E6E73] dark:text-[#A1A1AA]">
-                    {balls} balls · {batting.fours} fours · {batting.sixes} sixes · SR{' '}
-                    {strikeRate.toFixed(2)}
-                  </span>
-                </div>
-              );
-            })
-          ) : (
-            <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">
-              {entry.battingEntries.some((batting) => batting.did_not_bat)
-                ? 'Did not bat'
-                : 'No batting data'}
-            </p>
-          )
-        ) : bowlingEntries.length > 0 ? (
-          bowlingEntries.map((bowling) => {
-            const ballsBowled =
-              Number(bowling.balls_bowled) || parseOversToBalls(bowling.overs);
-            const runsConceded = Number(bowling.runs_conceded) || 0;
-            const economy =
-              Number(bowling.economy) ||
-              (ballsBowled > 0 ? runsConceded / (ballsBowled / 6) : 0);
-            return (
-              <div
-                key={bowling.id}
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]"
-              >
-                <span className="font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                  Innings {bowling.innings?.innings_number ?? '—'} · {bowling.wickets}/{runsConceded}
-                </span>
-                <span className="text-[#6E6E73] dark:text-[#A1A1AA]">
-                  {bowling.overs} overs · Econ {economy.toFixed(2)}
-                </span>
-              </div>
-            );
-          })
-        ) : (
-          <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">Did not bowl</p>
-        )}
-      </div>
-    </article>
+      <Box sx={{ display: 'grid', gap: 0.4 }}>
+        {showBatting && (battingEntries.length > 0 ? battingEntries.map((batting) => {
+          const runs = Number(batting.runs) || 0;
+          const balls = Number(batting.balls) || 0;
+          const strikeRate = Number(batting.strike_rate) || (balls > 0 ? (runs / balls) * 100 : 0);
+          return (
+            <Typography key={batting.id} variant="body2" sx={{ lineHeight: 1.35 }}>
+              <Box component="span" sx={{ color: 'text.secondary', mr: 1 }}>
+                Innings {batting.innings?.innings_number ?? '—'}
+              </Box>
+              {runs}{batting.is_not_out ? '*' : ''} ({balls} balls) · SR {strikeRate.toFixed(2)}
+            </Typography>
+          );
+        }) : (
+          <Typography variant="body2" color="text.secondary">
+            {entry.battingEntries.some((batting) => batting.did_not_bat) ? 'Did not bat' : 'No batting scorecard'}
+          </Typography>
+        ))}
+        {showBowling && (bowlingEntries.length > 0 ? bowlingEntries.map((bowling) => {
+          const balls = Number(bowling.balls_bowled) || parseOversToBalls(bowling.overs);
+          const runsConceded = Number(bowling.runs_conceded) || 0;
+          const economy = Number(bowling.economy) || (balls > 0 ? runsConceded / (balls / 6) : 0);
+          return (
+            <Typography key={bowling.id} variant="body2" sx={{ lineHeight: 1.35 }}>
+              <Box component="span" sx={{ color: 'text.secondary', mr: 1 }}>
+                Innings {bowling.innings?.innings_number ?? '—'}
+              </Box>
+              {bowling.wickets}/{runsConceded} · {bowling.overs} overs · Econ {economy.toFixed(2)}
+            </Typography>
+          );
+        }) : (
+          <Typography variant="body2" color="text.secondary">Did not bowl</Typography>
+        ))}
+      </Box>
+    </Box>
   );
 }
 
@@ -717,11 +693,9 @@ interface SeriesMatchGroup {
   batAvg: string;
   strikeRate: string;
   wickets: number;
-  ballsBowled: number;
-  overs: string;
   economy: string;
-  bowlAvg: string;
-  showBowlingSummary: boolean;
+  bowlingStrikeRate: string;
+  bestBowling: string;
 }
 
 interface MatchContextBreakdown {
@@ -995,10 +969,6 @@ export function PlayerDetailPage() {
   const [selectedCareerStatsKey, setSelectedCareerStatsKey] = useState<string | null>(null);
   const [isBiographyExpanded, setIsBiographyExpanded] = useState(false);
   const [tournamentTabs, setTournamentTabs] = useState<Record<string, 'batting' | 'bowling'>>({});
-  const [seriesCraftSelection, setSeriesCraftSelection] = useState<'batting' | 'bowling' | null>(
-    null
-  );
-  const [seriesMatchIndexes, setSeriesMatchIndexes] = useState<Record<string, number>>({});
   const [failedPlayerImageUrl, setFailedPlayerImageUrl] = useState<string | null>(null);
   const [matchLeagueFilter, setMatchLeagueFilter] = useState('all');
   const [matchSeasonFilter, setMatchSeasonFilter] = useState('all');
@@ -1501,15 +1471,19 @@ export function PlayerDetailPage() {
             : `${formatMonthDay(minDate)} - ${formatMonthDay(maxDate)}`
           : '';
 
-      const teamCounts = new Map<string, number>();
+      const teamCounts = new Map<string, { name: string; count: number }>();
       for (const e of sorted) {
         const code = toShortTeamCode(e.playerTeamName);
         if (code && code !== 'TBD') {
-          teamCounts.set(code, (teamCounts.get(code) ?? 0) + 1);
+          const current = teamCounts.get(code);
+          teamCounts.set(code, {
+            name: e.playerTeamName.trim(),
+            count: (current?.count ?? 0) + 1,
+          });
         }
       }
       const teamPlayedFor =
-        [...teamCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+        [...teamCounts.values()].sort((a, b) => b.count - a.count)[0]?.name ?? '';
 
       let runs = 0;
       let ballsFaced = 0;
@@ -1518,6 +1492,7 @@ export function PlayerDetailPage() {
       let wickets = 0;
       let runsConceded = 0;
       let ballsBowled = 0;
+      let bestBowling: { wickets: number; runs: number } | null = null;
 
       for (const e of sorted) {
         for (const b of e.battingEntries) {
@@ -1528,24 +1503,28 @@ export function PlayerDetailPage() {
           if (!b.is_not_out) dismissals += 1;
         }
         for (const bw of e.bowlingEntries) {
-          wickets += Number(bw.wickets) || 0;
-          runsConceded += Number(bw.runs_conceded) || 0;
+          if (bw.innings?.super_over) continue;
+          const bowlingWickets = Number(bw.wickets) || 0;
+          const bowlingRuns = Number(bw.runs_conceded) || 0;
+          wickets += bowlingWickets;
+          runsConceded += bowlingRuns;
           ballsBowled += parseOversToBalls(bw.overs, bw.balls_bowled);
+          if (
+            !bestBowling ||
+            bowlingWickets > bestBowling.wickets ||
+            (bowlingWickets === bestBowling.wickets && bowlingRuns < bestBowling.runs)
+          ) {
+            bestBowling = { wickets: bowlingWickets, runs: bowlingRuns };
+          }
         }
       }
 
       const batAvg =
         dismissals > 0 ? (runs / dismissals).toFixed(2) : batInns > 0 ? runs.toFixed(2) : '0.00';
       const strikeRate = ballsFaced > 0 ? ((runs / ballsFaced) * 100).toFixed(2) : '0.00';
-      const overs = formatBallsAsOvers(ballsBowled);
       const economy = ballsBowled > 0 ? (runsConceded / (ballsBowled / 6)).toFixed(2) : '0.00';
-      const bowlAvg = wickets > 0 ? (runsConceded / wickets).toFixed(2) : '0.00';
 
-      const showBowlingSummary =
-        player?.role === 'BOWL' &&
-        batInns <= 1 &&
-        runs < 10 &&
-        (wickets > 0 || ballsBowled > 0);
+      const bowlingStrikeRate = wickets > 0 ? (ballsBowled / wickets).toFixed(2) : '0.00';
 
       const leagueInfo = getMatchLeagueInfo(sample);
 
@@ -1566,11 +1545,11 @@ export function PlayerDetailPage() {
         batAvg,
         strikeRate,
         wickets,
-        ballsBowled,
-        overs,
         economy,
-        bowlAvg,
-        showBowlingSummary,
+        bowlingStrikeRate,
+        bestBowling: bestBowling && bestBowling.wickets > 0
+          ? `${bestBowling.wickets}/${bestBowling.runs}`
+          : '—',
       });
     }
 
@@ -1599,9 +1578,6 @@ export function PlayerDetailPage() {
     (group) =>
       activeMatchScoresLeagueTab === 'all' || group.leagueKey === activeMatchScoresLeagueTab
   );
-  const activeSeriesCraft =
-    seriesCraftSelection ?? (filteredMatchScoreGroups[0]?.showBowlingSummary ? 'bowling' : 'batting');
-
   const careerContextBreakdowns = useMemo(
     () => ({
       opponents: buildMatchContextBreakdowns(
@@ -2087,7 +2063,7 @@ export function PlayerDetailPage() {
             <span className="truncate text-foreground">{playerFullName}</span>
           </div>
 
-          <article className="relative isolate flex flex-col items-center overflow-hidden pb-4 text-center text-foreground">
+          <article className="relative isolate flex items-center gap-3 overflow-hidden px-1 pb-4 text-left text-foreground sm:gap-6 sm:px-2">
             <div
               aria-hidden="true"
               className="absolute inset-0 z-0 hidden opacity-30"
@@ -2108,16 +2084,16 @@ export function PlayerDetailPage() {
                   setFailedPlayerImageUrl(playerImageUrl);
                 }
               }}
-              className="pointer-events-none relative z-0 mx-auto block h-[260px] w-full max-w-[360px] object-contain object-bottom [mask-image:linear-gradient(to_bottom,#000_70%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_70%,transparent_100%)] sm:h-[310px]"
+              className="pointer-events-none relative z-0 block h-[220px] w-[40%] min-w-[120px] max-w-[240px] shrink-0 object-cover object-top [mask-image:linear-gradient(to_bottom,#000_70%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_70%,transparent_100%)] sm:h-[280px]"
             />
 
             <div
-              className="relative z-10 mx-auto w-full max-w-xl px-2 text-center"
+              className="relative z-10 min-w-0 flex-1 py-2"
               style={{
                 backgroundImage: 'none',
               }}
             >
-              <h1 className="mb-2 font-display text-lg font-bold leading-tight sm:text-2xl">
+              <h1 className="mb-2 pl-2 font-display text-lg font-bold leading-tight sm:text-2xl">
                 {playerFullName}
               </h1>
               <dl className="grid w-full grid-cols-2">
@@ -2652,180 +2628,163 @@ export function PlayerDetailPage() {
             />
           )}
 
-          {filteredMatchScoreGroups.length > 0 && (
-            <div className="flex justify-end px-1">
-              <PillNavTabs
-                ariaLabel="Match score statistics"
-                items={[
-                  { key: 'batting', label: 'Batting' },
-                  { key: 'bowling', label: 'Bowling' },
-                ]}
-                selectedKey={activeSeriesCraft}
-                onSelectionChange={(key) =>
-                  setSeriesCraftSelection(key === 'bowling' ? 'bowling' : 'batting')
-                }
-                collapse="never"
-                size="sm"
-                className="player-match-craft-nav"
-              />
-            </div>
-          )}
-
           {formatMatchScores.length === 0 ? (
-            <div className="apple-card bg-white dark:bg-[#1C1C21] p-8 text-center text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
-              No {activeFormat} match scorecards linked to {player.name} yet.
-            </div>
+            <Card variant="outlined" sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
+              <Typography variant="body2">
+                No {activeFormat} match scorecards linked to {player.name} yet.
+              </Typography>
+            </Card>
           ) : null}
 
-          <div className="space-y-2 sm:space-y-4">
+          <Box sx={{ display: 'grid', gap: { xs: 1.5, sm: 2 } }}>
             {filteredMatchScoreGroups.map((group) => {
-              const matchCount = group.matches.length;
-              const matchIndex = Math.min(
-                seriesMatchIndexes[group.key] ?? 0,
-                Math.max(0, matchCount - 1)
-              );
-              const selectedMatch = group.matches[matchIndex];
-              const resultsHref = buildResultsUrl(group.year, group.leagueKey);
-              const changeMatch = (direction: number) => {
-                if (matchCount < 2) return;
-                setSeriesMatchIndexes((previous) => {
-                  const current = (previous[group.key] ?? 0) % matchCount;
-                  return {
-                    ...previous,
-                    [group.key]: (current + direction + matchCount) % matchCount,
-                  };
-                });
-              };
-
-              const summaryCells =
-                activeSeriesCraft === 'bowling'
+              const summaryCells = player.role === 'BOWL'
+                ? [
+                    { value: String(group.wickets), label: 'Wickets' },
+                    { value: group.bestBowling, label: 'Best Bowling' },
+                    { value: group.economy, label: 'Economy' },
+                    { value: group.bowlingStrikeRate, label: 'Bowling SR' },
+                  ]
+                : player.role === 'AR'
                   ? [
-                      { value: group.wickets, label: 'WICKETS' },
-                      { value: group.overs, label: 'OVERS' },
-                      { value: group.economy, label: 'ECONOMY' },
-                      { value: group.bowlAvg, label: 'AVG' },
+                      { value: String(group.runs), label: 'Runs' },
+                      { value: group.strikeRate, label: 'Strike Rate' },
+                      { value: String(group.wickets), label: 'Wickets' },
+                      { value: group.economy, label: 'Economy' },
                     ]
                   : [
-                      { value: group.runs, label: 'RUNS' },
-                      { value: group.batInns, label: 'INNS' },
-                      { value: group.batAvg, label: 'AVG' },
-                      { value: group.strikeRate, label: 'STRIKE RATE' },
+                      { value: String(group.batInns), label: 'Innings' },
+                      { value: String(group.runs), label: 'Runs' },
+                      { value: group.strikeRate, label: 'Strike Rate' },
+                      { value: group.batAvg, label: 'Average' },
                     ];
 
               return (
-                <div
+                <Accordion
+                  disableGutters
+                  elevation={0}
                   key={group.key}
-                  className="space-y-3 overflow-hidden rounded-[22px] border border-black/[0.06] bg-[#F5F5F6] p-3 shadow-[0_2px_3px_#0000000a,0_10px_24px_-10px_#00000030] dark:border-white/[0.08] dark:bg-[#19191B] sm:space-y-3.5 sm:p-4"
+                  sx={{
+                    overflow: 'hidden',
+                    m: 0,
+                    border: 1,
+                    borderColor: 'divider',
+                    borderRadius: '22px',
+                    bgcolor: 'background.paper',
+                    '&:before': { display: 'none' },
+                    '&.Mui-expanded': { m: 0 },
+                  }}
                 >
-                  {/* Series Header */}
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                      {group.logoUrl ? (
-                        <img
-                          src={group.logoUrl}
-                          alt={group.title}
-                          referrerPolicy="no-referrer"
-                          className="h-9 w-9 shrink-0 object-contain select-none sm:h-12 sm:w-12"
-                        />
-                      ) : (
-                        <div
-                          className={`h-9 w-9 shrink-0 rounded-lg bg-gradient-to-br ${group.badgeTheme} flex items-center justify-center shadow-xs select-none sm:h-12 sm:w-12 sm:rounded-xl`}
-                          aria-hidden="true"
-                        >
-                          <span className="text-[9px] font-semibold tracking-tight sm:text-xs">
-                            {group.badgeLabel}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="min-w-0">
-                        <Link
-                          to={resultsHref}
-                          className="block truncate text-sm font-medium leading-tight text-[#1D1D1F] hover:underline dark:text-[#F5F5F7] sm:text-base sm:leading-snug"
+                  <AccordionSummary
+                    expandIcon={<ChevronDown />}
+                    aria-controls={`match-list-${group.key}`}
+                    id={`match-summary-${group.key}`}
+                    sx={{
+                      position: 'relative',
+                      display: 'block',
+                      p: 0,
+                      minHeight: 0,
+                      '&.Mui-expanded': { minHeight: 0 },
+                      '& .MuiAccordionSummary-content': { my: 0, display: 'block', width: '100%' },
+                      '& .MuiAccordionSummary-content.Mui-expanded': { my: 0 },
+                      '& .MuiAccordionSummary-expandIconWrapper': {
+                        position: 'absolute',
+                        right: 12,
+                        top: 18,
+                        mt: 0,
+                        color: 'text.secondary',
+                      },
+                    }}
+                  >
+                  <CardContent sx={{ p: 0, '&:last-child': { pb: 0 } }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        pl: { xs: 2, sm: 2.25 },
+                        pr: { xs: 4, sm: 2.25 },
+                        py: { xs: 1.5, sm: 1.75 },
+                      }}
+                    >
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography
+                          variant="subtitle1"
+                          sx={{ fontSize: { xs: 16, sm: 18 }, fontWeight: 700, lineHeight: 1.3 }}
+                          noWrap
                         >
                           {group.title}
-                        </Link>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0 text-[11px] font-normal leading-tight text-[#6E6E73] dark:text-[#A1A1AA] sm:gap-x-1.5 sm:gap-y-0.5 sm:text-[13px] sm:leading-normal">
-                          {group.dateSpan && <span>{group.dateSpan}</span>}
-                          {group.dateSpan && group.teamPlayedFor && (
-                            <span aria-hidden="true">·</span>
-                          )}
-                          {group.teamPlayedFor && (
-                            <span>Played for {group.teamPlayedFor}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {matchCount > 1 && (
-                      <div className="flex shrink-0 items-center gap-1">
-                        <span
-                          className="min-w-8 text-center text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]"
-                          aria-live="polite"
+                        </Typography>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mt: 0.5, fontSize: { xs: 13, sm: 14 }, lineHeight: 1.4 }}
+                          noWrap
                         >
-                          {matchIndex + 1} / {matchCount}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Previous match in ${group.title}`}
-                          onClick={() => changeMatch(-1)}
-                          className="grid h-8 w-8 place-items-center rounded-lg text-[#6E6E73] transition-colors hover:bg-black/[0.05] hover:text-[#1D1D1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current dark:text-[#A1A1AA] dark:hover:bg-white/[0.06] dark:hover:text-[#F5F5F7]"
-                        >
-                          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Next match in ${group.title}`}
-                          onClick={() => changeMatch(1)}
-                          className="grid h-8 w-8 place-items-center rounded-lg text-[#6E6E73] transition-colors hover:bg-black/[0.05] hover:text-[#1D1D1F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current dark:text-[#A1A1AA] dark:hover:bg-white/[0.06] dark:hover:text-[#F5F5F7]"
-                        >
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Thin Divider */}
-                  <div className="border-t border-black/[0.06] dark:border-white/[0.08]" />
-
-                  {/* Format Label + Batting / Bowling Tabs + Tinted 4-Column Summary Box */}
-                  <div className="space-y-2 sm:space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs font-medium text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-sm">
-                        {activeFormat}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-4 divide-x divide-black/[0.08] rounded-2xl bg-white px-1 py-1 shadow-[inset_0_0_0_1px_#0000000a] dark:divide-white/[0.08] dark:bg-[#101012]">
-                      {summaryCells.map((cell) => (
-                        <div
+                          {group.dateSpan || 'Dates unavailable'}
+                          {group.teamPlayedFor && ` · Played for ${group.teamPlayedFor}`}
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Divider />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${summaryCells.length}, minmax(0, 1fr))`,
+                        pl: { xs: 0.5, sm: 1 },
+                        pr: 4,
+                        py: { xs: 1.25, sm: 1.5 },
+                      }}
+                    >
+                      {summaryCells.map((cell, index) => (
+                        <Box
                           key={cell.label}
-                          className="flex h-16 min-w-0 flex-col items-center justify-center px-1 sm:h-[72px] sm:px-2"
+                          sx={{
+                            minWidth: 0,
+                            px: { xs: 0.5, sm: 1.25 },
+                            textAlign: 'center',
+                            borderRight: index < summaryCells.length - 1 ? 1 : 0,
+                            borderColor: 'divider',
+                          }}
                         >
-                          <div className="inline-flex flex-col items-center text-center">
-                            <div className="whitespace-nowrap text-[8px] font-medium leading-3 text-[#6E6E73] dark:text-[#A1A1AA] sm:text-[10px] sm:leading-3">
-                              {cell.label}
-                            </div>
-                            <div className="whitespace-nowrap text-xl font-semibold leading-7 text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-[30px] sm:leading-9">
-                              {cell.value}
-                            </div>
-                          </div>
-                        </div>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: 'block', fontSize: { xs: 11, sm: 12 }, lineHeight: 1.25 }}
+                          >
+                            {cell.label}
+                          </Typography>
+                          <Typography
+                            variant="h6"
+                            sx={{ mt: 0.35, fontSize: { xs: 18, sm: 20 }, lineHeight: 1.2, overflowWrap: 'anywhere' }}
+                          >
+                            {cell.value}
+                          </Typography>
+                        </Box>
                       ))}
-                    </div>
-                  </div>
-
-                  {selectedMatch && (
-                    <PlayerMatchPerformanceCard
-                      key={selectedMatch.match.id}
-                      entry={selectedMatch}
-                      activeCraft={activeSeriesCraft}
-                    />
-                  )}
-                </div>
+                    </Box>
+                    <Divider />
+                    <Box sx={{ px: { xs: 2, sm: 2.25 }, py: { xs: 1, sm: 1.125 } }}>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontSize: 13, fontWeight: 600 }}>
+                        {activeFormat} · {group.matches.length}{' '}
+                        {group.matches.length === 1 ? 'match' : 'matches'}
+                      </Typography>
+                    </Box>
+                  </CardContent>
+                  </AccordionSummary>
+                  <AccordionDetails id={`match-list-${group.key}`} sx={{ px: { xs: 1.75, sm: 2.25 }, pt: 0, pb: 0.5 }}>
+                    <Divider />
+                    <Typography variant="body2" color="text.secondary" sx={{ pt: 1, pb: 0.25, fontWeight: 600 }}>
+                      Match scores
+                    </Typography>
+                    {group.matches.map((entry) => (
+                      <PlayerMatchScoreRow key={entry.match.id} entry={entry} role={player.role} />
+                    ))}
+                  </AccordionDetails>
+                </Accordion>
               );
             })}
-          </div>
+          </Box>
           </>}
         </section>
       )}

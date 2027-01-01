@@ -11,18 +11,10 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: "Maker Mono";
-  src: url("/maker-mono.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
 @theme {
   --font-display: "Courbe Sans", sans-serif;
-  --font-sans: "Maker Mono", monospace;
-  --font-mono: "Maker Mono", monospace;
+  --font-sans: "Nunito", sans-serif;
+  --font-mono: "Nunito", sans-serif;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -721,7 +713,7 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --portal-divider: #e1e5e1;
   --portal-accent: #073b2d;
   --portal-nav: rgba(255, 255, 255, 0.96);
-  --portal-font-body: "Maker Mono", monospace;
+  --portal-font-body: "Nunito", sans-serif;
   --portal-type-2xs: 0.625rem;
   --portal-type-xs: 0.6875rem;
   --portal-type-sm: 0.75rem;

@@ -1647,7 +1647,7 @@ export function MatchScorecardEditorModal({
                     <div className="space-y-2 sm:space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-[11px] leading-4 text-[#6E6E73] sm:text-xs">
-                          Type any player name or pick an existing the20twenty player to auto-link stats.
+                          Type any player name or pick an existing Globecric player to auto-link stats.
                         </div>
                         <button
                           type="button"
@@ -1758,7 +1758,7 @@ export function MatchScorecardEditorModal({
                                     {linked && (
                                       <Link2
                                         className="w-3 h-3 text-[#1D1D1F] absolute right-2 pointer-events-none"
-                                        aria-label="Linked to the20twenty player"
+                                        aria-label="Linked to Globecric player"
                                       />
                                     )}
                                   </div>
@@ -2024,7 +2024,7 @@ export function MatchScorecardEditorModal({
                                       {linked && (
                                         <Link2
                                           className="w-3 h-3 text-[#1D1D1F] absolute right-2 pointer-events-none"
-                                          aria-label="Linked to the20twenty player"
+                                          aria-label="Linked to Globecric player"
                                         />
                                       )}
                                     </div>

@@ -51,10 +51,10 @@ export function Navbar() {
           underline="none"
           color="text.primary"
           sx={{ flexShrink: 0 }}
-          aria-label="the20twenty home"
+          aria-label="Globecric home"
         >
           <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
-            the20twenty
+            Globecric
           </Typography>
         </Link>
 

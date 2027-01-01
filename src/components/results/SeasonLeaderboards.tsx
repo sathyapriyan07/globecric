@@ -1,7 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PlayerAvatar } from '../PlayerAvatar';
-import { PillNavTabs } from '../ui/PillNavTabs';
 import { useYearMatchStats } from '../../hooks/useMatchQueries';
 import { useTeams } from '../../hooks/useQueries';
 import { sanitizeUrl } from '../../lib/constants';
@@ -182,9 +181,9 @@ function LeaderboardCard<T extends { key: string }>({
     .filter((column) => column !== primaryMetric);
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-[#E5E5E5] bg-white dark:border-white/[0.1] dark:bg-[#0A0A0A]">
-      <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
-        <h3 className="font-display text-sm font-semibold text-[#1D1D1F] dark:text-white truncate">
+    <div className="flex flex-col overflow-hidden rounded-lg border border-[#E5E5E5] bg-white dark:border-white/[0.1] dark:bg-[#0A0A0A]">
+      <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] px-2.5 py-1.5 dark:border-white/[0.08]">
+        <h3 className="truncate font-display text-xs font-semibold text-[#1D1D1F] dark:text-white">
           {title}
         </h3>
         {visibleSubtitle && (
@@ -203,13 +202,13 @@ function LeaderboardCard<T extends { key: string }>({
           {visibleRows.map((row, idx) => (
             <article
               key={row.key}
-              className={`flex min-w-0 items-center gap-2.5 px-3.5 py-2.5 ${
+              className={`flex min-w-0 items-center gap-2 px-2.5 py-1.5 ${
                 idx < visibleRows.length - 1
                   ? 'border-b border-black/[0.06] dark:border-white/[0.08]'
                   : ''
               }`}
             >
-              <span className="w-4 shrink-0 text-xs text-[#86868B] dark:text-[#A1A1AA]">
+              <span className="w-3 shrink-0 text-[10px] text-[#86868B] dark:text-[#A1A1AA]">
                 {idx + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -219,22 +218,19 @@ function LeaderboardCard<T extends { key: string }>({
                 {primaryMetric && (
                   <>
                     <div
-                      className={`font-display text-xl font-bold leading-tight text-[#1D1D1F] dark:text-white ${
+                      className={`font-display text-base font-bold leading-tight text-[#1D1D1F] dark:text-white ${
                         primaryMetric.className ?? ''
                       }`}
                     >
                       {primaryMetric.render(row, idx)}
                     </div>
-                    <div className="text-[10px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
-                      {primaryMetric.header}
-                    </div>
                   </>
                 )}
                 {secondaryMetrics.length > 0 && (
-                  <div className="mt-0.5 flex justify-end gap-2 text-[9px] text-[#86868B] dark:text-[#A1A1AA]">
+                  <div className="mt-0.5 flex justify-end gap-1.5 text-[8px] text-[#86868B] dark:text-[#A1A1AA]">
                     {secondaryMetrics.map((column) => (
                       <span key={column.header}>
-                        {column.header} {column.render(row, idx)}
+                        {column.render(row, idx)}
                       </span>
                     ))}
                   </div>
@@ -265,15 +261,16 @@ function PlayerCell({
   const firstName = nameParts.slice(0, -1).join(' ');
   const lastName = nameParts[nameParts.length - 1] ?? name;
   const playerNameClass =
-    'min-w-0 truncate text-sm text-[#1D1D1F] dark:text-[#F5F5F7] hover:underline leading-tight';
+    'min-w-0 truncate text-xs text-[#1D1D1F] dark:text-[#F5F5F7] hover:underline leading-tight';
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-1.5">
       <PlayerAvatar
         name={name}
         imageUrl={imageUrl}
         accentHex={colorHex ?? undefined}
-        size="md"
+        size="sm"
+        shape="circle"
         fallbackToPlayerPlaceholder
       />
       <div className="min-w-0">
@@ -288,7 +285,7 @@ function PlayerCell({
             <span className="font-bold">{lastName}</span>
           </span>
         )}
-        <div className="truncate text-xs leading-tight text-[#6E6E73] dark:text-[#A1A1AA]">
+        <div className="truncate text-[10px] leading-tight text-[#6E6E73] dark:text-[#A1A1AA]">
           {teamName}
         </div>
       </div>
@@ -303,11 +300,6 @@ export function SeasonLeaderboards({
   mode = 'leaderboards',
   players = [],
 }: SeasonLeaderboardsProps) {
-  const [category, setCategory] = useState<'batting' | 'bowling'>('batting');
-  const [activeBatTab, setActiveBatTab] = useState<
-    'runs' | 'avg' | 'sr' | 'hs' | '100s' | '50s' | '4s' | '6s'
-  >('runs');
-  const [activeBowlTab, setActiveBowlTab] = useState<'wickets' | 'econ' | 'sr' | 'bbi'>('wickets');
   const { data: dbTeams = [] } = useTeams(undefined, false);
   const scopeTitle = leagueLabel ? `${leagueLabel} ${year}` : year;
 
@@ -747,6 +739,7 @@ export function SeasonLeaderboards({
                   imageUrl={player?.card_image_url || player?.image_url}
                   accentHex={leader?.teamColor}
                   size="md"
+                  shape="circle"
                   fallbackToPlayerPlaceholder
                 />
                 <div className="min-w-0 flex-1">
@@ -782,23 +775,22 @@ export function SeasonLeaderboards({
             );
 
             return (
-              <article
-                key={stat.title}
-                className="overflow-hidden border border-[#E5E5E5] bg-white dark:border-white/[0.12] dark:bg-[#0A0A0A]"
-              >
-                <h3 className="border-b border-[#E5E5E5] px-3 py-1.5 text-xs font-normal text-[#86868B] dark:border-white/[0.1] dark:text-[#A1A1AA]">
+              <div key={stat.title} className="space-y-1">
+                <h3 className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
                   {stat.title}
                 </h3>
-                {leader ? (
-                  <div className="flex min-h-[56px] items-center gap-2 px-2.5 py-1.5 sm:px-3">
-                    {playerDetails}
-                  </div>
-                ) : (
-                  <div className="px-3 py-3 text-[10px] text-[#86868B] dark:text-[#A1A1AA]">
-                    No recorded stats yet.
-                  </div>
-                )}
-              </article>
+                <article className="overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white dark:border-white/[0.12] dark:bg-[#0A0A0A]">
+                  {leader ? (
+                    <div className="flex min-h-[56px] items-center gap-2 px-2.5 py-1.5 sm:px-3">
+                      {playerDetails}
+                    </div>
+                  ) : (
+                    <div className="px-3 py-3 text-[10px] text-[#86868B] dark:text-[#A1A1AA]">
+                      No recorded stats yet.
+                    </div>
+                  )}
+                </article>
+              </div>
             );
           })}
         </div>
@@ -824,9 +816,9 @@ export function SeasonLeaderboards({
     { id: 'bbi' as const, label: 'Best Figures' },
   ];
 
-  const renderActiveTable = () => {
-    if (category === 'batting') {
-      switch (activeBatTab) {
+  const renderTable = (tableCategory: 'batting' | 'bowling', tableId: string) => {
+    if (tableCategory === 'batting') {
+      switch (tableId) {
         case 'runs':
           return (
             <LeaderboardCard
@@ -982,7 +974,7 @@ export function SeasonLeaderboards({
       }
     }
 
-    switch (activeBowlTab) {
+    switch (tableId) {
       case 'wickets':
         return (
           <LeaderboardCard
@@ -1082,30 +1074,6 @@ export function SeasonLeaderboards({
 
   return (
     <section className="space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-            <h2 className="font-display text-sm font-semibold text-[#1D1D1F] dark:text-white leading-tight">
-              Season Leaderboards ({scopeTitle})
-            </h2>
-            <p className="text-[9px] leading-tight text-[#6E6E73] dark:text-[#A1A1AA]">
-              Top 5 batting and bowling performers across recorded {scopeTitle} matches.
-            </p>
-        </div>
-
-        {/* Group Switcher: Batting / Bowling */}
-        <PillNavTabs
-          ariaLabel="Leaderboard group"
-          items={[
-            { key: 'batting', label: 'Batting' },
-            { key: 'bowling', label: 'Bowling' },
-          ]}
-          selectedKey={category}
-          onSelectionChange={(key) => setCategory(key as typeof category)}
-          size="sm"
-          collapse="never"
-        />
-      </div>
-
       {isLoading ? (
         <div className="h-24 flex items-center justify-center text-[10px] text-[#6E6E73] dark:text-[#A1A1AA]">
           Loading season leaderboards…
@@ -1120,23 +1088,27 @@ export function SeasonLeaderboards({
           No detailed batting or bowling scorecards recorded for {scopeTitle} yet.
         </div>
       ) : (
-        <div className="space-y-2">
-          {/* Stat Tab Controller */}
-          <PillNavTabs
-            ariaLabel={category === 'batting' ? 'Batting stats' : 'Bowling stats'}
-            items={(category === 'batting' ? battingTabs : bowlingTabs).map((tab) => ({
-              key: tab.id,
-              label: tab.label,
-            }))}
-            selectedKey={category === 'batting' ? activeBatTab : activeBowlTab}
-            onSelectionChange={(key) => {
-              if (category === 'batting') setActiveBatTab(key as typeof activeBatTab);
-              else setActiveBowlTab(key as typeof activeBowlTab);
-            }}
-            size="sm"
-          />
-
-          {renderActiveTable()}
+        <div className="space-y-3">
+          <section aria-label="Batting leaderboards" className="space-y-1.5">
+            <h3 className="font-display text-xs font-semibold text-[#1D1D1F] dark:text-white">
+              Batting
+            </h3>
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 xl:grid-cols-3">
+              {battingTabs.map((tab) => (
+                <div key={tab.id}>{renderTable('batting', tab.id)}</div>
+              ))}
+            </div>
+          </section>
+          <section aria-label="Bowling leaderboards" className="space-y-1.5">
+            <h3 className="font-display text-xs font-semibold text-[#1D1D1F] dark:text-white">
+              Bowling
+            </h3>
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 xl:grid-cols-3">
+              {bowlingTabs.map((tab) => (
+                <div key={tab.id}>{renderTable('bowling', tab.id)}</div>
+              ))}
+            </div>
+          </section>
         </div>
       )}
     </section>

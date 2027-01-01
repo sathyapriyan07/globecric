@@ -136,7 +136,7 @@ export function ResultsLanding({
               className={`py-5 ${index > 0 ? 'border-l border-[#D8DED9] pl-4 dark:border-white/10 sm:pl-6' : 'pr-4 sm:pr-6'}`}
             >
               <dt className="text-xs text-[#657268] dark:text-[#A7B0A9]">{stat.label}</dt>
-              <dd className="mt-1 text-2xl font-medium tracking-tight tabular-nums sm:text-3xl">
+              <dd className="mt-1 text-2xl font-medium tracking-tight sm:text-3xl">
                 {stat.value.toLocaleString()}
               </dd>
             </div>

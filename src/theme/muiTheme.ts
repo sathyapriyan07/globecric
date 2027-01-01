@@ -2,9 +2,9 @@ import { createTheme } from '@mui/material/styles';
 
 export function createGlobeCricTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
-  const appFontFamily = '"Gotham", sans-serif';
-  const displayFontFamily = '"Gotham", sans-serif';
-  const dataFontFamily = '"Gotham", sans-serif';
+  const appFontFamily = '"Bricolage Grotesque", sans-serif';
+  const displayFontFamily = '"Bricolage Grotesque", sans-serif';
+  const dataFontFamily = '"Bricolage Grotesque", sans-serif';
 
   return createTheme({
     palette: {
@@ -134,7 +134,6 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
         styleOverrides: {
           root: {
             borderBottomColor: isDark ? 'rgba(225, 233, 226, 0.12)' : '#E1E5E1',
-            fontVariantNumeric: 'tabular-nums',
             fontFamily: dataFontFamily,
           },
           head: {

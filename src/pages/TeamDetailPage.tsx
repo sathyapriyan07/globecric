@@ -516,13 +516,13 @@ function LeaderboardList({
               <span className="flex shrink-0 items-center gap-3 text-right">
                 {showAverage && (
                   <span className="w-10">
-                    <span className="block text-sm font-semibold tabular-nums text-foreground">
+                    <span className="block text-sm font-semibold text-foreground">
                       {player.dismissals > 0 ? (player.runs / player.dismissals).toFixed(1) : '—'}
                     </span>
                   </span>
                 )}
                 <span className="min-w-12">
-                  <span className="block text-sm font-bold tabular-nums text-foreground">
+                  <span className="block text-sm font-bold text-foreground">
                     {getValue(player)}
                   </span>
                 </span>

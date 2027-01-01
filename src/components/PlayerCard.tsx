@@ -1,5 +1,6 @@
 import { memo, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { Button, Card, CardActions, CardContent, CardMedia, Chip, Typography } from '@mui/material';
 import { BarChart3, Lock, Plane, X } from './ui/muiIcons';
 import { sanitizeUrl } from '../lib/constants';
 import type { Player } from '../types/database';
@@ -302,6 +303,66 @@ function PlayerCardComponent(props: PlayerCardProps) {
 
   const stopFlipPointer = (event: MouseEvent) => event.stopPropagation();
   const portrait = photoUrl || '/assets/placeholder.png';
+
+  if (variant === 'directory') {
+    return (
+      <Card
+        variant="outlined"
+        className={`${isAddBlocked ? 'opacity-75' : ''} ${className}`}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          width: '100%',
+          maxWidth: 384,
+          mx: 'auto',
+          borderRadius: 3,
+        }}
+      >
+        <div className="relative flex h-[132px] items-center justify-center bg-[#F5F5F7] dark:bg-[#1C1C22]">
+          <CardMedia
+            component="img"
+            image={portrait}
+            alt={`${playerName} player portrait`}
+            loading="lazy"
+            onError={(event) => {
+              if (event.currentTarget.dataset.fallbackApplied) return;
+              event.currentTarget.dataset.fallbackApplied = 'true';
+              event.currentTarget.src = '/assets/placeholder.png';
+            }}
+            sx={{
+              width: 96,
+              height: 96,
+              borderRadius: '50%',
+              objectFit: 'cover',
+              objectPosition: 'top',
+            }}
+          />
+          {player.is_overseas && (
+            <Chip
+              icon={<Plane className="size-3" />}
+              label="Overseas"
+              size="small"
+              sx={{ position: 'absolute', top: 12, right: 12 }}
+            />
+          )}
+        </div>
+        <CardContent sx={{ flexGrow: 1, px: 1.5, py: 1 }}>
+          <Typography variant="caption" color="text.secondary" display="block">
+            {player.nationality?.trim() || 'Player'}
+          </Typography>
+          <Typography component="h3" variant="subtitle1" sx={{ lineHeight: 1.2 }}>
+            {playerName}
+          </Typography>
+        </CardContent>
+        <CardActions sx={{ justifyContent: 'flex-end', px: 1.5, pt: 0, pb: 1 }}>
+          <Button component={Link} to={`/players/${player.id}`} size="small">
+            Profile
+          </Button>
+        </CardActions>
+      </Card>
+    );
+  }
 
   return (
     <div className={`${isSelected ? 'rounded-[18px] ring-2 ring-primary/50' : ''} ${isAddBlocked ? 'opacity-75' : ''} ${directory ? 'mx-auto w-full max-w-sm' : 'w-full'} ${className}`}>

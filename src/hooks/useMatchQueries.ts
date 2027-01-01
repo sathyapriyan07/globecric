@@ -488,6 +488,32 @@ export function useYearMatchStats(year: string | undefined, matchIds: string[]) 
   });
 }
 
+export interface LeagueLeaderboardRow {
+  metric_key: string;
+  player_id: string | null;
+  player_name: string;
+  image_url: string | null;
+  card_image_url: string | null;
+  metric_value: number;
+  display_value: string;
+  rank_position: number;
+}
+
+export function useLeagueLeaderboards(leagueId: string) {
+  return useQuery<LeagueLeaderboardRow[]>({
+    queryKey: ['league-leaderboards', leagueId],
+    enabled: isSupabaseConfigured && Boolean(leagueId),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await getSupabase().rpc('get_league_leaderboards', {
+        p_league_id: leagueId,
+      });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as LeagueLeaderboardRow[];
+    },
+  });
+}
+
 export interface PlayerMatchActivityEntry {
   lastDate: string;
   lastTeam: string;
@@ -1723,10 +1749,117 @@ export interface PlayerBowlingDeliveryStats {
   overs: Record<number, PlayerBowlingPhaseStats>;
 }
 
+export interface PlayerAnalyticsBattingPhase {
+  key: string;
+  label: string;
+  overs: string;
+  firstOver: number;
+  lastOver: number;
+  stats: {
+    runs: number;
+    ballsFaced: number;
+    average: string;
+    strikeRate: string;
+    fours: number;
+    sixes: number;
+    dotBalls: number;
+    boundaryPct: string;
+    dismissals: number;
+  };
+}
+
+export interface PlayerAnalyticsBowlingPhase {
+  key: string;
+  label: string;
+  overs: string;
+  firstOver: number;
+  lastOver: number;
+  stats: {
+    ballsBowled: number;
+    oversBowled: string;
+    runsConceded: number;
+    wickets: number;
+    economy: string;
+    average: string;
+    strikeRate: string;
+    dotBalls: number;
+    dotBallPct: string;
+    fours: number;
+    sixes: number;
+    wides: number;
+    noBalls: number;
+  };
+}
+
+export interface PlayerDetailAnalytics {
+  battingPhases: { hasDeliveryData: boolean; phases: PlayerAnalyticsBattingPhase[] };
+  bowlingPhases: { hasDeliveryData: boolean; phases: PlayerAnalyticsBowlingPhase[] };
+  deliverySummary: {
+    hasDeliveryData: boolean;
+    ballsFaced: number;
+    dotBalls: number;
+    nonBoundaryScoringBalls: number;
+  };
+  fielding: {
+    available: boolean;
+    catches: number;
+    runOuts: number;
+    stumpings: number;
+    dismissals: number;
+    matches: number;
+    catchesPerMatch: string;
+    dismissalsPerMatch: string;
+  };
+  recentForm: {
+    last5: Record<string, string>;
+    last10: Record<string, string>;
+    last20: Record<string, string>;
+  };
+  matchSituation: {
+    targetBands: { high: number; low: number };
+    values: [string, string][];
+  };
+  advanced: {
+    boundaryDependency: string;
+    strikeRotation: string;
+    dotBallPressure: string;
+    scoringRate: string;
+    wicketFrequency: string;
+    phaseContribution: string;
+  };
+  overview: {
+    ducks: number;
+    ballsFaced: string;
+    dotBallPercentage: string;
+    boundaryPercentage: string;
+    ballsPerBoundary: string;
+  };
+}
+
 export type PlayerMatchInningsSummary = Pick<
   MatchInnings,
   'id' | 'match_id' | 'innings_number' | 'batting_team_name' | 'total_runs' | 'total_wickets' | 'super_over'
 >;
+
+export function usePlayerDetailAnalytics(playerId?: string, format?: string) {
+  return useQuery<PlayerDetailAnalytics>({
+    queryKey: ['player-detail-analytics', playerId, format],
+    enabled: isSupabaseConfigured && Boolean(playerId && format),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      if (!playerId || !format) throw new Error('Player and format are required for analytics.');
+      const { data, error } = await getSupabase().rpc('get_player_detail_analytics', {
+        p_player_id: playerId,
+        p_format: format,
+      });
+      if (error) throw new Error(error.message);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Player analytics query returned an invalid response.');
+      }
+      return data as PlayerDetailAnalytics;
+    },
+  });
+}
 
 export function usePlayerMatchInnings(matchIds: string[]) {
   const uniqueMatchIds = [...new Set(matchIds.filter(Boolean))].sort();

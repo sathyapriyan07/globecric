@@ -96,7 +96,6 @@ function MatchTeamScore({
           fontSize: { xs: 20, sm: 24 },
           lineHeight: 1.25,
           fontWeight: 600,
-          fontVariantNumeric: 'tabular-nums',
         }}
       >
         {team.score}

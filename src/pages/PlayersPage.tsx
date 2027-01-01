@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, ArrowRight, RefreshCw, Search } from '../components/ui/muiIcons';
 import { Alert, Box, Button, Container, InputAdornment, MenuItem, Skeleton, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { PlayerCard } from '../components/PlayerCard';
-import { PlayerStatsModal } from '../components/PlayerStatsModal';
 import { SetupBanner } from '../components/SetupBanner';
 import { useLeagues, usePlayers, useTeams } from '../hooks/useQueries';
 import { ROLE_META, ROLES_ORDER } from '../lib/constants';
 import { isSupabaseConfigured } from '../lib/supabase';
-import type { Player, PlayerRole } from '../types/database';
+import type { PlayerRole } from '../types/database';
 
 type SortOption =
   | 'NAME_ASC'
@@ -38,8 +37,6 @@ export function PlayersPage() {
   const [overseasFilter, setOverseasFilter] = useState<OverseasFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('NAME_ASC');
   const [page, setPage] = useState(1);
-  const [statsPlayer, setStatsPlayer] = useState<Player | null>(null);
-
   useEffect(() => {
     const param = (searchParams.get('league') ?? '').trim().toLowerCase();
     if (!param || leagues.length === 0) return;
@@ -55,14 +52,6 @@ export function PlayersPage() {
   useEffect(() => {
     setPage(1);
   }, [search, leagueFilter, teamFilter, roleFilter, overseasFilter, sortBy]);
-
-  const handleViewStats = useCallback((p: Player) => {
-    setStatsPlayer(p);
-  }, []);
-
-  const handleCloseStats = useCallback(() => {
-    setStatsPlayer(null);
-  }, []);
 
   const teamsInLeague = useMemo(() => {
     if (leagueFilter === 'ALL' || leagueFilter === 'NONE') return teams;
@@ -267,9 +256,9 @@ export function PlayersPage() {
 
       {/* Player Grid Cards */}
       {isLoading ? (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} variant="rounded" height={256} />
+            <Skeleton key={i} variant="rounded" height={208} />
           ))}
         </Box>
       ) : isError ? (
@@ -284,13 +273,12 @@ export function PlayersPage() {
           <Button variant="contained" onClick={clearFilters} sx={{ mt: 2 }}>Clear filters</Button>
         </Box>
       ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
           {visiblePlayers.map((player) => (
             <PlayerCard
               key={player.id}
               player={player}
               variant="directory"
-              onViewStats={handleViewStats}
             />
           ))}
         </Box>
@@ -311,7 +299,6 @@ export function PlayersPage() {
         </Box>
       )}
 
-      <PlayerStatsModal player={statsPlayer} onClose={handleCloseStats} />
     </Container>
   );
 }

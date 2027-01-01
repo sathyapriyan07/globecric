@@ -3,10 +3,12 @@ import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from '../components
 import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';
+import { PlayerAvatar } from '../components/PlayerAvatar';
+import { PillNavTabs } from '../components/ui/PillNavTabs';
 import { SetupBanner } from '../components/SetupBanner';
 import { TeamEmblem } from '../components/TeamEmblem';
 import { useTheme } from '../context/ThemeContext';
-import { useAllMatchesForResults } from '../hooks/useMatchQueries';
+import { useAllMatchesForResults, useLeagueLeaderboards } from '../hooks/useMatchQueries';
 import { useLeagueByCode, usePlayers, useTeams } from '../hooks/useQueries';
 import { getLeagueTheme, ROLE_META, sanitizeUrl } from '../lib/constants';
 import { getDisplayCompetitionName, getMatchLeagueInfo } from '../lib/resultsLeague';
@@ -155,8 +157,6 @@ function LeagueDetailContent({ league }: { league: League }) {
     refetch: refetchTeams,
   } = useTeams(league.id, false);
   const {
-    data: players = [],
-    isLoading: playersLoading,
     isError: playersError,
     error: playersErrorDetails,
     refetch: refetchPlayers,
@@ -170,6 +170,7 @@ function LeagueDetailContent({ league }: { league: League }) {
   } = useAllMatchesForResults();
   const [selectedMatchYear, setSelectedMatchYear] = useState('ALL');
   const [showAllMatchResults, setShowAllMatchResults] = useState(false);
+  const [activeLeagueTab, setActiveLeagueTab] = useState('matches');
 
   const theme = getLeagueTheme(league.code, isDark);
   const logoUrl = sanitizeUrl(league.logo_url);
@@ -192,6 +193,75 @@ function LeagueDetailContent({ league }: { league: League }) {
         ),
     [allMatches, league, leagueTeamIds]
   );
+  const {
+    data: leaderboardRows = [],
+    isLoading: leaderboardLoading,
+    isError: leaderboardError,
+    refetch: refetchLeaderboard,
+  } = useLeagueLeaderboards(league.id);
+  const seasonCount = useMemo(
+    () => new Set(leagueMatches.map((match) => match.season?.trim() || getMatchYear(match)).filter(Boolean)).size,
+    [leagueMatches]
+  );
+  const titleHistory = useMemo(() => {
+    const seasons = new Map<string, CricketMatch[]>();
+    for (const match of leagueMatches) {
+      const season = match.season?.trim() || getMatchYear(match);
+      if (!season) continue;
+      const seasonMatches = seasons.get(season) ?? [];
+      seasonMatches.push(match);
+      seasons.set(season, seasonMatches);
+    }
+
+    return [...seasons.entries()]
+      .map(([season, seasonMatches]) => {
+        const finalMatch = seasonMatches
+          .filter(
+            (match) =>
+              match.status === 'Completed' &&
+              match.winning_team?.trim() &&
+              /\bfinals?\b/i.test(`${match.match_number} ${match.title}`)
+          )
+          .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''))
+          .at(-1);
+        return { season, winner: finalMatch?.winning_team.trim() ?? '' };
+      })
+      .sort((a, b) => {
+        const aYear = a.season.match(/\d{4}/)?.[0] ?? '';
+        const bYear = b.season.match(/\d{4}/)?.[0] ?? '';
+        return bYear.localeCompare(aYear) || b.season.localeCompare(a.season);
+      });
+  }, [leagueMatches]);
+  const mostTitles = useMemo(() => {
+    const seasons = new Map<string, CricketMatch[]>();
+    for (const match of leagueMatches) {
+      const year = getMatchYear(match);
+      if (!year) continue;
+      const seasonMatches = seasons.get(year) ?? [];
+      seasonMatches.push(match);
+      seasons.set(year, seasonMatches);
+    }
+
+    const titleCounts = new Map<string, { name: string; count: number }>();
+    for (const seasonMatches of seasons.values()) {
+      const finalMatch = seasonMatches
+        .filter(
+          (match) =>
+            match.status === 'Completed' &&
+            match.winning_team?.trim() &&
+            /\bfinals?\b/i.test(`${match.match_number} ${match.title}`)
+        )
+        .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? ''))
+        .at(-1);
+      const winner = finalMatch?.winning_team.trim();
+      if (!winner) continue;
+      const key = winner.toLowerCase();
+      const current = titleCounts.get(key);
+      titleCounts.set(key, { name: current?.name ?? winner, count: (current?.count ?? 0) + 1 });
+    }
+
+    return [...titleCounts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0];
+  }, [leagueMatches]);
   const matchYears = useMemo(
     () =>
       [...new Set(leagueMatches.map(getMatchYear).filter(Boolean))].sort((a, b) =>
@@ -210,20 +280,30 @@ function LeagueDetailContent({ league }: { league: League }) {
   const visibleLeagueMatches = showAllMatchResults
     ? filteredLeagueMatches
     : filteredLeagueMatches.slice(0, 3);
-  const playersByTeam = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const player of players) {
-      const teamIds = new Set([
-        ...(player.team_id ? [player.team_id] : []),
-        ...(player.team_ids ?? []),
-        ...(player.teams ?? []).map((team) => team.id),
-      ]);
-      for (const teamId of teamIds) counts.set(teamId, (counts.get(teamId) ?? 0) + 1);
-    }
-    return counts;
-  }, [players]);
-
   const playersHref = `/players?league=${encodeURIComponent(league.code)}`;
+  const leaderboardDefinitions = [
+    { key: 'runs', title: 'Most Runs' },
+    { key: 'wickets', title: 'Most Wickets' },
+    { key: 'hundreds', title: 'Most 100s' },
+    { key: 'fifties', title: 'Most 50s' },
+    { key: 'fours', title: 'Most 4s' },
+    { key: 'sixes', title: 'Most 6s' },
+    { key: 'not_outs', title: 'Most Not Outs' },
+    { key: 'highest_score', title: 'Highest Score' },
+    { key: 'ducks', title: 'Most Ducks' },
+    { key: 'best_bowling', title: 'Best Bowling' },
+    { key: 'five_wickets', title: 'Most 5 Wicket Hauls' },
+    { key: 'four_wickets', title: 'Most 4 Wicket Hauls' },
+    { key: 'three_wickets', title: 'Most 3 Wicket Hauls' },
+    { key: 'fastest_50', title: 'Fastest 50' },
+    { key: 'fastest_100', title: 'Fastest 100' },
+    { key: 'most_sixes_in_innings', title: 'Most 6s in an Innings' },
+    { key: 'most_fours_in_innings', title: 'Most 4s in an Innings' },
+    { key: 'most_boundaries_in_innings', title: 'Most Boundaries in an Innings' },
+  ].map((definition) => ({
+    ...definition,
+    players: leaderboardRows.filter((row) => row.metric_key === definition.key),
+  }));
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:space-y-7 sm:px-6 sm:py-10">
@@ -277,7 +357,122 @@ function LeagueDetailContent({ league }: { league: League }) {
 
       </section>
 
-      <section className="space-y-3">
+      <PillNavTabs
+        items={[
+          { key: 'info', label: 'Info' },
+          { key: 'history', label: 'History' },
+          { key: 'leaderboards', label: 'Leaderboards' },
+          { key: 'matches', label: 'Matches' },
+          { key: 'teams', label: 'Teams' },
+        ]}
+        selectedKey={activeLeagueTab}
+        onSelectionChange={setActiveLeagueTab}
+        ariaLabel="League content"
+        size="md"
+        surface="none"
+      />
+
+      {activeLeagueTab === 'info' && (
+        <section aria-label="League information" className="space-y-3">
+          <h2 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            About this league
+          </h2>
+          <dl className="mt-3">
+            {[
+              { label: 'Country', value: league.country },
+              { label: 'Format', value: league.format },
+              { label: 'No. of seasons', value: String(seasonCount) },
+              { label: 'Most titles', value: mostTitles ? `${mostTitles.name} (${mostTitles.count})` : '—' },
+              { label: 'Status', value: league.is_active ? 'Active' : 'Inactive' },
+            ].map((item) => (
+              <div key={item.label} className="border-t border-[#D9D9DE] py-3 dark:border-[#38383D]">
+                <dt className="text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">{item.label}</dt>
+                <dd className="mt-1 text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {activeLeagueTab === 'history' && (
+        <section aria-label="League title history" className="space-y-3">
+          <h2 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            Title winners by year
+          </h2>
+          {titleHistory.length > 0 ? (
+            <ul className="m-0 list-none p-0">
+              {titleHistory.map(({ season, winner }) => (
+                <li key={season} className="flex items-center justify-between gap-4 border-t border-[#D9D9DE] py-3 dark:border-[#38383D]">
+                  <span className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">{season}</span>
+                  <span className="text-right text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">{winner || '—'}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="border-t border-[#D9D9DE] py-3 text-sm text-[#6E6E73] dark:border-[#38383D] dark:text-[#A1A1AA]">
+              No title winners are recorded yet.
+            </p>
+          )}
+        </section>
+      )}
+
+      {activeLeagueTab === 'leaderboards' && (
+        <section aria-label="League leaderboards" className="space-y-3">
+          <h2 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+            League leaderboards
+          </h2>
+          {leaderboardError ? (
+            <div className="border-t border-[#D9D9DE] py-3 text-sm text-[#6E6E73] dark:border-[#38383D] dark:text-[#A1A1AA]">
+              Could not load leaderboard stats.{' '}
+              <button type="button" onClick={() => void refetchLeaderboard()} className="font-medium text-[#005DBA] hover:underline dark:text-[#8ABEFF]">
+                Try again
+              </button>
+            </div>
+          ) : leaderboardLoading ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="space-y-3 border-t border-[#D9D9DE] pt-3 dark:border-[#38383D]">
+                  <div className="h-4 w-28 animate-pulse rounded bg-[#E5E5EA] dark:bg-[#38383D]" />
+                  <div className="h-11 animate-pulse rounded bg-[#F1F1F3] dark:bg-[#25252A]" />
+                </div>
+              ))}
+            </div>
+          ) : leaderboardRows.length > 0 ? (
+            <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+              {leaderboardDefinitions.map((board) => (
+                <section key={board.title} className="min-w-0 border-t border-[#D9D9DE] py-3 dark:border-[#38383D]">
+                  <h3 className="mb-2 text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{board.title}</h3>
+                  {board.players.length > 0 ? (
+                    <ol className="m-0 list-none p-0">
+                      {board.players.map((leader, index) => (
+                          <li key={`${board.title}-${leader.player_id ?? leader.player_name}`} className={`flex items-center gap-2.5 py-2 ${index > 0 ? 'border-t border-[#ECECF0] dark:border-[#303036]' : ''}`}>
+                            <PlayerAvatar
+                              name={leader.player_name}
+                              imageUrl={leader.card_image_url || leader.image_url}
+                              size="sm"
+                              shape="circle"
+                              fallbackToPlayerPlaceholder
+                            />
+                            <span className="min-w-0 flex-1 truncate text-sm text-[#1D1D1F] dark:text-[#F5F5F7]">{leader.player_name}</span>
+                            <span className="shrink-0 text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{leader.display_value}</span>
+                          </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="py-2 text-xs text-[#6E6E73] dark:text-[#A1A1AA]">No stats available</p>
+                  )}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <p className="border-t border-[#D9D9DE] py-3 text-sm text-[#6E6E73] dark:border-[#38383D] dark:text-[#A1A1AA]">
+              No match stats are available for this league yet.
+            </p>
+          )}
+        </section>
+      )}
+
+      {activeLeagueTab === 'matches' && <section className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -343,9 +538,9 @@ function LeagueDetailContent({ league }: { league: League }) {
             )}
           </div>
         )}
-      </section>
+      </section>}
 
-      <section className="space-y-3">
+      {activeLeagueTab === 'teams' && <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
@@ -395,16 +590,13 @@ function LeagueDetailContent({ league }: { league: League }) {
                   <div className="truncate font-display text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {team.name}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">
-                    {team.short_code} · {playersLoading ? 'Loading players…' : `${playersByTeam.get(team.id) ?? 0} players`}
-                  </div>
                 </div>
                 <ArrowRight className="h-4 w-4 shrink-0 text-[#86868B] transition-transform group-hover:translate-x-1" />
               </Link>
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       <section className="apple-card flex flex-col gap-3 rounded-2xl bg-white p-4 dark:bg-[#1C1C21] sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex items-center gap-3">

@@ -100,7 +100,7 @@ function PerformerCard({
         </div>
       </div>
       <div className="shrink-0 text-right">
-        <div className="tabular-nums text-sm font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
+        <div className="text-sm font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
           {figure}
         </div>
       </div>
@@ -169,7 +169,7 @@ function InningsSummary({
                 <h3 className="min-w-0 truncate text-sm font-medium text-[#1B2822] dark:text-[#F0F2EF]">
                   {toShortTeamCode(inn.batting_team_name)} · {formatInningsOrdinal(inn.innings_number)} innings
                 </h3>
-                <span className="shrink-0 tabular-nums text-sm font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
+                <span className="shrink-0 text-sm font-semibold text-[#1B2822] dark:text-[#F0F2EF]">
                   {inn.total_runs}/{inn.total_wickets}
                 </span>
               </div>
@@ -864,7 +864,7 @@ function MatchTeamFormAndHistory({
                   {leftSide.shortCode}
                 </span>
               </div>
-              <div className="tabular-nums text-2xl font-semibold text-[#073B2D] dark:text-[#C7D9CE]">
+              <div className="text-2xl font-semibold text-[#073B2D] dark:text-[#C7D9CE]">
                 {leftWins} - {rightWins}
               </div>
               <div className="flex flex-col items-center gap-1">
@@ -2060,7 +2060,7 @@ export function MatchScorecardView({
                 }`}
               >
                 <div className="w-full">
-                  <table className="w-full table-fixed text-left text-[11px] tabular-nums">
+                  <table className="w-full table-fixed text-left text-[11px]">
                     <colgroup>
                       <col className="w-[42%]" />
                       <col className="w-[9%]" />
@@ -2215,7 +2215,7 @@ export function MatchScorecardView({
                 }`}
               >
                 <div className="w-full">
-                  <table className="w-full table-fixed text-left text-[11px] tabular-nums">
+                  <table className="w-full table-fixed text-left text-[11px]">
                     <colgroup>
                       <col className="w-[36%]" />
                       <col className="w-[8%]" />
@@ -2335,7 +2335,7 @@ export function MatchScorecardView({
                     </div>
                   ) : (
                     <div className="w-full">
-                      <table className="w-full table-fixed text-left text-[10px] tabular-nums">
+                      <table className="w-full table-fixed text-left text-[10px]">
                         <colgroup>
                           <col className="w-[12%]" />
                           <col className="w-[16%]" />

@@ -7,6 +7,7 @@ interface PlayerAvatarProps {
   accentHex?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   shape?: 'rounded' | 'circle';
+  fit?: 'contain' | 'cover';
   bare?: boolean;
   fallbackToPlayerPlaceholder?: boolean;
 }
@@ -24,6 +25,7 @@ export function PlayerAvatar({
   accentHex = '#007AFF',
   size = 'md',
   shape = 'rounded',
+  fit = 'contain',
   bare = false,
   fallbackToPlayerPlaceholder = false,
 }: PlayerAvatarProps) {
@@ -58,7 +60,7 @@ export function PlayerAvatar({
             if (usingPlaceholder) setFallbackFailed(true);
             else setFailed(true);
           }}
-          className={`${dims} shrink-0 ${shape === 'circle' ? 'rounded-full' : ''} bg-transparent object-contain object-bottom select-none`}
+          className={`${dims} shrink-0 ${shape === 'circle' ? 'rounded-full' : ''} bg-transparent ${fit === 'cover' ? 'object-cover object-center' : 'object-contain object-bottom'} select-none`}
         />
       );
     }
@@ -75,7 +77,7 @@ export function PlayerAvatar({
             if (usingPlaceholder) setFallbackFailed(true);
             else setFailed(true);
           }}
-          className={`w-full h-full object-contain object-bottom ${
+          className={`w-full h-full ${fit === 'cover' ? 'object-cover object-center' : 'object-contain object-bottom'} ${
             usingPlaceholder ? 'bg-[#243247] dark:bg-black' : ''
           }`}
         />

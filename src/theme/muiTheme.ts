@@ -2,9 +2,9 @@ import { createTheme } from '@mui/material/styles';
 
 export function createGlobeCricTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
-  const appFontFamily = '"Nunito", sans-serif';
-  const displayFontFamily = '"Courbe Sans", sans-serif';
-  const dataFontFamily = '"Nunito", sans-serif';
+  const appFontFamily = '"Gotham", sans-serif';
+  const displayFontFamily = '"Gotham", sans-serif';
+  const dataFontFamily = '"Gotham", sans-serif';
 
   return createTheme({
     palette: {

@@ -3,10 +3,26 @@
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "Courbe Sans";
+  src: url("/CourbeSans.ttf.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Maker Mono";
+  src: url("/maker-mono.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 @theme {
-  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif;
-  --font-sans: "Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif;
-  --font-mono: "Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif;
+  --font-display: "Courbe Sans", sans-serif;
+  --font-sans: "Maker Mono", monospace;
+  --font-mono: "Maker Mono", monospace;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -90,6 +106,11 @@
     font-family: var(--font-display);
     font-weight: 600;
     letter-spacing: -0.01em;
+  }
+
+  [class~="tabular-nums"] {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .apple-card {
@@ -700,7 +721,7 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --portal-divider: #e1e5e1;
   --portal-accent: #073b2d;
   --portal-nav: rgba(255, 255, 255, 0.96);
-  --portal-font-body: "Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif;
+  --portal-font-body: "Maker Mono", monospace;
   --portal-type-2xs: 0.625rem;
   --portal-type-xs: 0.6875rem;
   --portal-type-sm: 0.75rem;

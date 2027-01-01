@@ -2,8 +2,9 @@ import { createTheme } from '@mui/material/styles';
 
 export function createGlobeCricTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
-  const appFontFamily =
-    '"Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif';
+  const appFontFamily = '"Maker Mono", monospace';
+  const displayFontFamily = '"Courbe Sans", sans-serif';
+  const dataFontFamily = '"Maker Mono", monospace';
 
   return createTheme({
     palette: {
@@ -37,27 +38,27 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
       fontWeightMedium: 500,
       fontWeightBold: 600,
       h1: {
-        fontFamily: appFontFamily,
+        fontFamily: displayFontFamily,
         fontWeight: 600,
       },
       h2: {
-        fontFamily: appFontFamily,
+        fontFamily: displayFontFamily,
         fontWeight: 600,
       },
       h3: {
-        fontFamily: appFontFamily,
+        fontFamily: displayFontFamily,
         fontWeight: 600,
       },
       h4: {
-        fontFamily: appFontFamily,
+        fontFamily: displayFontFamily,
         fontWeight: 600,
       },
       h5: {
-        fontFamily: appFontFamily,
+        fontFamily: displayFontFamily,
         fontWeight: 600,
       },
       h6: {
-        fontFamily: appFontFamily,
+        fontFamily: displayFontFamily,
         fontWeight: 600,
       },
       button: {
@@ -134,6 +135,7 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
           root: {
             borderBottomColor: isDark ? 'rgba(225, 233, 226, 0.12)' : '#E1E5E1',
             fontVariantNumeric: 'tabular-nums',
+            fontFamily: dataFontFamily,
           },
           head: {
             color: isDark ? '#A9B2AB' : '#78827B',

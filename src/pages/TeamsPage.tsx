@@ -12,6 +12,8 @@ import {
   InputAdornment,
   MenuItem,
   Skeleton,
+  Tab,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material';
@@ -28,14 +30,16 @@ export function TeamsPage() {
     isError: teamsError,
     error: teamsLoadError,
     refetch: refetchTeams,
-  } = useTeams(undefined, true);
-  const { data: leagues = [] } = useLeagues(true);
+  } = useTeams();
+  const { data: leagues = [] } = useLeagues();
   const [search, setSearch] = useState('');
   const [leagueFilter, setLeagueFilter] = useState('ALL');
+  const [teamStatusFilter, setTeamStatusFilter] = useState<'active' | 'inactive'>('active');
 
   const filteredTeams = useMemo(() => {
     const query = search.trim().toLowerCase();
     return teams.filter((team) => {
+      if (team.is_active !== (teamStatusFilter === 'active')) return false;
       if (leagueFilter !== 'ALL' && team.league_id !== leagueFilter) return false;
       const league = leagues.find((item) => item.id === team.league_id);
       return (
@@ -46,7 +50,7 @@ export function TeamsPage() {
         (league?.code ?? '').toLowerCase().includes(query)
       );
     });
-  }, [teams, leagues, search, leagueFilter]);
+  }, [teams, leagues, search, leagueFilter, teamStatusFilter]);
 
   if (!isSupabaseConfigured) {
     return (
@@ -57,7 +61,7 @@ export function TeamsPage() {
   }
 
   return (
-    <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Container component="main" maxWidth="lg" sx={{ py: { xs: 3, sm: 5 }, display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2, pb: 2.5, borderBottom: 1, borderColor: 'divider' }}>
         <Box>
           <Typography variant="overline" color="text.secondary">T20 directory</Typography>
@@ -68,6 +72,16 @@ export function TeamsPage() {
           {filteredTeams.length === 1 ? 'team' : 'teams'}
         </Typography>
       </Box>
+
+      <Tabs
+        value={teamStatusFilter}
+        onChange={(_, value) => setTeamStatusFilter(value === 'inactive' ? 'inactive' : 'active')}
+        aria-label="Filter teams by status"
+        sx={{ minHeight: 40, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab value="active" label="Active teams" sx={{ minHeight: 40, textTransform: 'none' }} />
+        <Tab value="inactive" label="Inactive teams" sx={{ minHeight: 40, textTransform: 'none' }} />
+      </Tabs>
 
       <Box component="section" aria-label="Filter teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 280px' }, gap: 2 }}>
         <TextField
@@ -120,7 +134,7 @@ export function TeamsPage() {
           <Typography color="text.secondary" sx={{ mt: 1 }}>Try another name, code, or league</Typography>
         </Box>
       ) : (
-        <Box component="section" aria-label="Teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 2 }}>
+        <Box component="section" aria-label="Teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 1.5 }}>
           {filteredTeams.map((team) => {
             const league = leagues.find((item) => item.id === team.league_id);
             return (
@@ -130,10 +144,8 @@ export function TeamsPage() {
                 sx={{ '&:hover': { borderColor: 'primary.main' } }}
               >
                 <CardActionArea component={Link} to={`/teams/${team.id}`}>
-                  <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 88, px: 2 }}>
-                    <Box sx={{ width: 48, height: 48, flexShrink: 0, display: 'grid', placeItems: 'center', borderRadius: 2, bgcolor: 'action.hover' }}>
-                      <TeamEmblem team={team} size="sm" />
-                    </Box>
+                  <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 72, px: 1.5, py: 1 }}>
+                    <TeamEmblem team={team} size="sm" bare />
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                       <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 500 }} noWrap>{team.name}</Typography>
                       <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.25 }}>

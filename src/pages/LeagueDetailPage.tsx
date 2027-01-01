@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowRight, ChevronDown, Search, Users } from '../components
 import { Alert, Box, Button, Container, Paper, Skeleton, Typography } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';
-import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
 import { SetupBanner } from '../components/SetupBanner';
 import { TeamEmblem } from '../components/TeamEmblem';
 import { useTheme } from '../context/ThemeContext';
@@ -236,29 +235,24 @@ function LeagueDetailContent({ league }: { league: League }) {
         All leagues
       </Link>
 
-      <section
-        className="apple-card overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C21] sm:rounded-3xl"
-        style={{ borderColor: `${theme.accent}40` }}
-      >
-        <div className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-7" style={{ backgroundColor: theme.tintBg }}>
+      <section className="space-y-3">
+        <div className="flex flex-col gap-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:py-4">
           <div className="flex min-w-0 items-center gap-4">
-            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl border border-black/[0.08] bg-white/80 dark:border-white/[0.08] dark:bg-[#222523] sm:h-20 sm:w-20">
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="h-12 w-12 object-contain sm:h-14 sm:w-14"
-                />
-              ) : (
-                <span
-                  className="rounded-lg px-2.5 py-1.5 font-display text-sm font-semibold"
-                  style={{ backgroundColor: theme.accent, color: theme.textOnAccent }}
-                >
-                  {league.code}
-                </span>
-              )}
-            </div>
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt=""
+                referrerPolicy="no-referrer"
+                className="h-16 w-16 shrink-0 object-contain sm:h-20 sm:w-20"
+              />
+            ) : (
+              <span
+                className="grid h-16 w-16 shrink-0 place-items-center font-display text-sm font-semibold sm:h-20 sm:w-20"
+                style={{ color: theme.accent }}
+              >
+                {league.code}
+              </span>
+            )}
             <div className="min-w-0">
               <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
                 <span>{league.country}</span>
@@ -268,41 +262,19 @@ function LeagueDetailContent({ league }: { league: League }) {
               <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] sm:text-3xl">
                 {getDisplayCompetitionName(league.name)}
               </h1>
-              <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
-                {league.season} season · {league.is_active ? 'Active competition' : 'Archived competition'}
-              </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to={playersHref} className="apple-btn-secondary px-3 py-2 text-xs">
+          <div className="flex w-full gap-2 sm:w-auto">
+            <Link to={playersHref} className="apple-btn-secondary flex-1 px-3 py-2 text-center text-xs sm:flex-none">
               Browse players
             </Link>
-            <Link to="/teams" className="apple-btn-primary px-3 py-2 text-xs">
+            <Link to="/teams" className="apple-btn-primary flex-1 px-3 py-2 text-center text-xs sm:flex-none">
               Browse teams
             </Link>
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 divide-x divide-black/[0.06] dark:divide-white/[0.08] sm:grid-cols-3">
-          <div className="px-4 py-3 sm:px-6">
-            <dt className="text-[10px] text-[#6E6E73] dark:text-[#A1A1AA]">Teams</dt>
-            <dd className="mt-0.5 text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              {teamsLoading ? '—' : teams.length}
-            </dd>
-          </div>
-          <div className="px-4 py-3 sm:px-6">
-            <dt className="text-[10px] text-[#6E6E73] dark:text-[#A1A1AA]">Active players</dt>
-            <dd className="mt-0.5 text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              {playersLoading ? '—' : players.length}
-            </dd>
-          </div>
-          <div className="col-span-2 px-4 py-3 sm:col-span-1 sm:px-6">
-            <dt className="text-[10px] text-[#6E6E73] dark:text-[#A1A1AA]">League code</dt>
-            <dd className="mt-0.5 text-lg font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-              {league.code}
-            </dd>
-          </div>
-        </dl>
+
       </section>
 
       <section className="space-y-3">
@@ -354,12 +326,12 @@ function LeagueDetailContent({ league }: { league: League }) {
             No match results are available{selectedMatchYear !== 'ALL' ? ` for ${selectedMatchYear}` : ''}.
           </div>
         ) : (
-          <div className="space-y-2">
-            <MatchCardsCarousel
-              matches={visibleLeagueMatches}
-              ariaLabel={`${league.name} match results`}
-              renderMatch={(match) => <MatchResultCard key={match.id} match={match} />}
-            />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {visibleLeagueMatches.map((match) => (
+                <MatchResultCard key={match.id} match={match} />
+              ))}
+            </div>
             {filteredLeagueMatches.length > 3 && (
               <button
                 type="button"

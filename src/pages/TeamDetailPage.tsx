@@ -20,7 +20,6 @@ import {
 } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { MatchResultCard } from '../components/MatchResultCard';
-import { MatchCardsCarousel } from '../components/MatchCardsCarousel';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { NationalityFlag } from '../components/NationalityFlag';
 import { PillNavTabs } from '../components/ui/PillNavTabs';
@@ -439,7 +438,7 @@ function buildTeamLeaderboard(
   return [...players.values()];
 }
 
-interface BattingLeaderboardTableProps {
+interface LeaderboardListProps {
   title: string;
   players: TeamLeaderboardPlayer[];
   getValue: (player: TeamLeaderboardPlayer) => string;
@@ -448,14 +447,14 @@ interface BattingLeaderboardTableProps {
   showAverage?: boolean;
 }
 
-function BattingLeaderboardTable({
+function LeaderboardList({
   title,
   players,
   getValue,
   playerById,
   accent,
   showAverage = false,
-}: BattingLeaderboardTableProps) {
+}: LeaderboardListProps) {
   const [visibleCount, setVisibleCount] = useState(5);
   const visiblePlayers = players.slice(0, visibleCount);
   const valueLabel = title === 'Most Runs'
@@ -480,50 +479,71 @@ function BattingLeaderboardTable({
 
   return (
     <section className="overflow-hidden rounded-xl border border-black/[0.08] bg-white dark:border-white/[0.1] dark:bg-[#1C1C21]">
-      <h3 className="border-b border-black/[0.08] px-2.5 py-2 text-xs font-semibold text-[#1D1D1F] dark:border-white/[0.1] dark:text-[#F5F5F7]">{title}</h3>
-      <div className={`grid items-center gap-2 border-b border-black/[0.08] px-2.5 py-1.5 text-[10px] font-semibold text-[#6E6E73] dark:border-white/[0.1] dark:text-[#A1A1AA] ${showAverage ? 'grid-cols-[minmax(0,1fr)_3rem_3.5rem]' : 'grid-cols-[minmax(0,1fr)_3.5rem]'}`}>
+      <h3 className="border-b border-black/[0.08] px-3 py-2.5 text-sm font-semibold text-[#1D1D1F] dark:border-white/[0.1] dark:text-[#F5F5F7]">
+        {title}
+      </h3>
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.08] px-3 py-1.5 text-[10px] font-semibold text-muted-foreground dark:border-white/[0.1]">
         <span>Player</span>
-        {showAverage && <span className="text-right">Avg</span>}
-        <span className="text-right">{valueLabel}</span>
+        <span className="flex shrink-0 items-center gap-3 text-right">
+          {showAverage && <span className="w-10">Avg</span>}
+          <span className="min-w-12">{valueLabel}</span>
+        </span>
       </div>
       <div className="divide-y divide-black/[0.08] dark:divide-white/[0.08]">
         {visiblePlayers.map((player, index) => {
           const profile = player.playerId ? playerById.get(player.playerId) : undefined;
           const row = (
-            <div
-              className={`grid min-h-[44px] items-stretch gap-2 px-2.5 ${showAverage ? 'grid-cols-[minmax(0,1fr)_3rem_3.5rem]' : 'grid-cols-[minmax(0,1fr)_3.5rem]'} ${index === 0 ? 'text-white' : 'text-[#1D1D1F] dark:text-[#F5F5F7]'}`}
-              style={index === 0 ? { backgroundColor: 'var(--primary)' } : undefined}
-            >
-              <div className="flex min-w-0 items-stretch gap-1.5">
-                <span className="w-4 shrink-0 self-center text-center text-[10px] font-bold">{index + 1}</span>
-                <span className="flex h-full shrink-0 items-end">
-                  <PlayerAvatar
-                    name={player.name}
-                    imageUrl={profile?.card_image_url || profile?.image_url}
-                    accentHex={accent}
-                    size="sm"
-                    bare
-                    fallbackToPlayerPlaceholder
-                  />
+            <div className="flex min-h-16 items-center gap-2.5 px-3 py-2.5">
+              <span className="w-5 shrink-0 text-center text-xs font-semibold text-muted-foreground">
+                {index + 1}
+              </span>
+              <PlayerAvatar
+                name={player.name}
+                imageUrl={profile?.card_image_url || profile?.image_url}
+                accentHex={accent}
+                size="sm"
+                shape="circle"
+                fallbackToPlayerPlaceholder
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-foreground">
+                  {player.name}
                 </span>
-                <span className="min-w-0 self-center text-[11px] font-semibold leading-tight">
-                  <span className="block">{player.name}</span>
-                  {player.recordLabel && <span className="block text-[9px] font-normal opacity-70">{player.recordLabel}</span>}
+                {player.recordLabel && (
+                  <span className="block truncate text-xs text-muted-foreground">{player.recordLabel}</span>
+                )}
+              </span>
+              <span className="flex shrink-0 items-center gap-3 text-right">
+                {showAverage && (
+                  <span className="w-10">
+                    <span className="block text-sm font-semibold tabular-nums text-foreground">
+                      {player.dismissals > 0 ? (player.runs / player.dismissals).toFixed(1) : '—'}
+                    </span>
+                  </span>
+                )}
+                <span className="min-w-12">
+                  <span className="block text-sm font-bold tabular-nums text-foreground">
+                    {getValue(player)}
+                  </span>
                 </span>
-              </div>
-              {showAverage && (
-                <span className="self-center text-right text-[10px] font-medium">
-                  {player.dismissals > 0 ? (player.runs / player.dismissals).toFixed(1) : '—'}
-                </span>
-              )}
-              <span className="self-center text-right font-display text-sm font-black">{getValue(player)}</span>
+              </span>
             </div>
           );
           return player.playerId ? (
-            <Link key={player.key} to={`/players/${player.playerId}`} className="block hover:brightness-95 dark:hover:brightness-110">{row}</Link>
-          ) : <div key={player.key}>{row}</div>;
+            <Link
+              key={player.key}
+              to={`/players/${player.playerId}`}
+              className="block hover:bg-black/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary dark:hover:bg-white/[0.04]"
+            >
+              {row}
+            </Link>
+          ) : (
+            <div key={player.key}>{row}</div>
+          );
         })}
-        {players.length === 0 && <p className="px-2.5 py-3 text-xs text-[#6E6E73] dark:text-[#A1A1AA]">No records available.</p>}
+        {players.length === 0 && (
+          <p className="px-3 py-4 text-sm text-muted-foreground">No records available.</p>
+        )}
       </div>
       {(visibleCount > 5 || players.length > visibleCount) && (
         <div className="flex border-t border-black/[0.08] dark:border-white/[0.08]">
@@ -531,7 +551,7 @@ function BattingLeaderboardTable({
             <button
               type="button"
               onClick={() => setVisibleCount(5)}
-              className="flex-1 px-2.5 py-2 text-xs font-semibold text-[#007AFF] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+              className="flex-1 px-3 py-2.5 text-xs font-semibold text-primary hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
             >
               View less
             </button>
@@ -540,7 +560,7 @@ function BattingLeaderboardTable({
             <button
               type="button"
               onClick={() => setVisibleCount((count) => count + 5)}
-              className="flex-1 border-l border-black/[0.08] px-2.5 py-2 text-xs font-semibold text-[#007AFF] hover:bg-black/[0.03] dark:border-white/[0.08] dark:hover:bg-white/[0.04]"
+              className="flex-1 border-l border-black/[0.08] px-3 py-2.5 text-xs font-semibold text-primary hover:bg-black/[0.03] dark:border-white/[0.08] dark:hover:bg-white/[0.04]"
             >
               View more
             </button>
@@ -550,7 +570,6 @@ function BattingLeaderboardTable({
     </section>
   );
 }
-
 function SearchableYearSelect({
   value,
   options,
@@ -667,8 +686,8 @@ export function TeamDetailPage() {
     isLoading: teamsLoading,
     isError: teamsError,
     error: teamsLoadError,
-  } = useTeams(undefined, true);
-  const { data: leagues = [] } = useLeagues(true);
+  } = useTeams();
+  const { data: leagues = [] } = useLeagues();
   const {
     data: players = [],
     isLoading: playersLoading,
@@ -970,7 +989,7 @@ export function TeamDetailPage() {
   const TABS: { id: DetailTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'squad', label: 'Squad' },
-    { id: 'matchcards', label: 'Matchcards' },
+    { id: 'matchcards', label: 'Matches' },
     { id: 'leaderboard', label: 'Leaderboards' },
   ];
 
@@ -1257,11 +1276,11 @@ export function TeamDetailPage() {
               visibleMatchCardsByYear.map(([year, matches]) => (
                 <section key={year} className="space-y-2">
                   <h3 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{year}</h3>
-                  <MatchCardsCarousel
-                    matches={matches}
-                    ariaLabel={`${team.name} matches in ${year}`}
-                    renderMatch={(match) => <MatchResultCard key={match.id} match={match} />}
-                  />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {matches.map((match) => (
+                      <MatchResultCard key={match.id} match={match} />
+                    ))}
+                  </div>
                 </section>
               ))
             )}
@@ -1304,7 +1323,7 @@ export function TeamDetailPage() {
                   <h3 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Batting</h3>
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     {battingLeaderboards.map((leaderboard) => (
-                      <BattingLeaderboardTable
+                      <LeaderboardList
                         key={leaderboard.title}
                         title={leaderboard.title}
                         players={leaderboard.players}
@@ -1319,7 +1338,7 @@ export function TeamDetailPage() {
                   <h3 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Bowling</h3>
                   <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                     {bowlingLeaderboards.map((leaderboard) => (
-                      <BattingLeaderboardTable
+                      <LeaderboardList
                         key={leaderboard.title}
                         title={leaderboard.title}
                         players={leaderboard.players}
@@ -1334,7 +1353,7 @@ export function TeamDetailPage() {
                   <section className="space-y-2">
                     <h3 className="font-display text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">Player of the Match</h3>
                     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                      <BattingLeaderboardTable
+                      <LeaderboardList
                         title="Most Player of the Match Awards"
                         players={potmLeaderboard}
                         getValue={(p) => String(p.potmAwards)}

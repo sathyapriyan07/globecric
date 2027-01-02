@@ -85,7 +85,7 @@ export function SquadsManager() {
     isFetchingNextPage: fetchingMorePlayers,
   } = useInfiniteQuery<SquadPlayer[]>({
     queryKey: ['admin-squad-players', deferredSearch],
-    enabled: isSupabaseConfigured,
+    enabled: isSupabaseConfigured && Boolean(deferredSearch),
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       const supabase = getSupabase();
@@ -111,6 +111,29 @@ export function SquadsManager() {
     },
     getNextPageParam: (lastPage, pages) =>
       lastPage.length === 100 ? pages.length * 100 : undefined,
+  });
+  const selectedPlayerIds = useMemo(
+    () => [...draftPlayerIds].sort(),
+    [draftPlayerIds]
+  );
+  const {
+    data: selectedPlayers = [],
+    isLoading: selectedPlayersLoading,
+    isError: selectedPlayersError,
+    error: selectedPlayersLoadError,
+  } = useQuery<SquadPlayer[]>({
+    queryKey: ['admin-squad-selected-players', selectedPlayerIds],
+    enabled: isSupabaseConfigured && selectedPlayerIds.length > 0,
+    queryFn: async () => {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from('players')
+        .select('id, name, role, nationality, is_active')
+        .in('id', selectedPlayerIds)
+        .order('name');
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SquadPlayer[];
+    },
   });
   const players = useMemo(() => playerPages?.pages.flat() ?? [], [playerPages]);
 
@@ -319,12 +342,14 @@ export function SquadsManager() {
     }
   };
 
-  const loading = teamsLoading || playersLoading || seasonsLoading || matchYearsLoading;
+  const loading = teamsLoading || seasonsLoading || matchYearsLoading;
   const loadError = teamsError
     ? teamsLoadError
     : playersError
       ? playersLoadError
-      : seasonsLoadError ?? matchYearsLoadError;
+      : selectedPlayersError
+        ? selectedPlayersLoadError
+        : seasonsLoadError ?? matchYearsLoadError;
 
   return (
     <Stack spacing={2}>
@@ -412,7 +437,7 @@ export function SquadsManager() {
           <Stack direction="row" spacing={1}>
             <TextField
               size="small"
-              label="Find players"
+              label="Search players to add"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -426,102 +451,187 @@ export function SquadsManager() {
           </Stack>
         </Stack>
 
-        {playersLoading ? (
-          <Box role="status" sx={{ display: 'grid', placeItems: 'center', p: 5 }}>
-            <CircularProgress size={28} />
+        <Box sx={{ px: 2, pt: 1 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+            Selected players ({draftSet.size})
+          </Typography>
+        </Box>
+        {selectedPlayersLoading || seasonsLoading || matchYearsLoading ? (
+          <Box role="status" sx={{ display: 'grid', placeItems: 'center', p: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : selectedPlayers.length === 0 ? (
+          <Box sx={{ px: 2, py: 3 }}>
+            <Typography variant="body2" color="text.secondary">
+              No players selected for this team and year. Search below to add players.
+            </Typography>
           </Box>
         ) : (
-          <>
-            <List disablePadding>
-              {visiblePlayers.map((player) => (
-                <ListItem key={player.id} disablePadding divider>
-                  <Box
-                    component="label"
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      width: '100%',
-                      py: 1.25,
-                      pl: 2,
-                      pr: 7,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Checkbox
-                      checked={draftSet.has(player.id)}
-                      onChange={() => togglePlayer(player.id)}
-                      disabled={
-                        !teamId ||
-                        typeof year !== 'number' ||
-                        seasonsLoading ||
-                        matchYearsLoading ||
-                        saving
-                      }
-                      aria-label={`Include ${player.name} in this squad`}
-                    />
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 600 }} noWrap>
-                        {player.name}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" noWrap>
-                        {player.role} · {player.nationality}
-                        {!player.is_active ? ' · Inactive' : ''}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </ListItem>
-              ))}
-              {players.length === 0 && !playersLoading && (
-                <ListItem>
-                  <Typography color="text.secondary">
-                    {deferredSearch ? 'No players match your search.' : 'No players available.'}
-                  </Typography>
-                </ListItem>
-              )}
-            </List>
-            {(playerPageIndex > 0 || hasLoadedNextPlayerPage || hasMorePlayers) && (
-              <Box
+          <List
+            disablePadding
+            sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+          >
+            {selectedPlayers.map((player, index) => (
+              <ListItem
+                key={player.id}
+                disablePadding
+                divider
                 sx={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  gap: 1,
-                  borderTop: 1,
+                  borderRight:
+                    index % 2 === 0 && index < selectedPlayers.length - 1 ? 1 : 0,
                   borderColor: 'divider',
-                  p: 1.5,
                 }}
               >
-                {playerPageIndex > 0 && (
-                  <Button onClick={() => setPlayerPageIndex((index) => index - 1)} size="small">
-                    Previous 100
-                  </Button>
-                )}
-                {(hasLoadedNextPlayerPage || hasMorePlayers) && (
-                  <Button
-                    disabled={fetchingMorePlayers}
-                    onClick={async () => {
-                      if (hasLoadedNextPlayerPage) {
-                        setPlayerPageIndex((index) => index + 1);
-                        return;
-                      }
-                      if (hasMorePlayers) {
-                        const result = await fetchMorePlayers();
-                        const newPage = result.data?.pages[result.data.pages.length - 1];
-                        if (!result.isError && newPage && newPage.length > 0) {
-                          setPlayerPageIndex((index) => index + 1);
-                        }
-                      }
-                    }}
-                    size="small"
-                  >
-                    {fetchingMorePlayers
-                      ? 'Loading players…'
-                      : hasLoadedNextPlayerPage
-                        ? 'Next 100'
-                        : 'Load next 100'}
-                  </Button>
-                )}
+                <Box
+                  component="label"
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    width: '100%',
+                    py: 1.25,
+                    pl: 2,
+                    pr: 1.5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Checkbox
+                    checked
+                    onChange={() => togglePlayer(player.id)}
+                    disabled={saving}
+                    aria-label={`Remove ${player.name} from this squad`}
+                  />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontWeight: 600 }} noWrap>
+                      {player.name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" noWrap>
+                      {player.role} · {player.nationality}
+                      {!player.is_active ? ' · Inactive' : ''}
+                    </Typography>
+                  </Box>
+                </Box>
+              </ListItem>
+            ))}
+          </List>
+        )}
+
+        {deferredSearch && (
+          <>
+            <Box sx={{ px: 2, pt: 2 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Search results
+              </Typography>
+            </Box>
+            {playersLoading ? (
+              <Box role="status" sx={{ display: 'grid', placeItems: 'center', p: 4 }}>
+                <CircularProgress size={24} />
               </Box>
+            ) : players.length === 0 ? (
+              <Box sx={{ px: 2, py: 3 }}>
+                <Typography variant="body2" color="text.secondary">
+                  No players match your search.
+                </Typography>
+              </Box>
+            ) : (
+              <>
+                <List
+                  disablePadding
+                  sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+                >
+                  {visiblePlayers.map((player, index) => (
+                    <ListItem
+                      key={player.id}
+                      disablePadding
+                      divider
+                      sx={{
+                        borderRight:
+                          index % 2 === 0 && index < visiblePlayers.length - 1 ? 1 : 0,
+                        borderColor: 'divider',
+                      }}
+                    >
+                      <Box
+                        component="label"
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1.5,
+                          width: '100%',
+                          py: 1.25,
+                          pl: 2,
+                          pr: 1.5,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Checkbox
+                          checked={draftSet.has(player.id)}
+                          onChange={() => togglePlayer(player.id)}
+                          disabled={
+                            !teamId ||
+                            typeof year !== 'number' ||
+                            seasonsLoading ||
+                            matchYearsLoading ||
+                            saving
+                          }
+                          aria-label={`Include ${player.name} in this squad`}
+                        />
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography sx={{ fontWeight: 600 }} noWrap>
+                            {player.name}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {player.role} · {player.nationality}
+                            {!player.is_active ? ' · Inactive' : ''}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </ListItem>
+                  ))}
+                </List>
+                {(playerPageIndex > 0 || hasLoadedNextPlayerPage || hasMorePlayers) && (
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'center',
+                      gap: 1,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                      p: 1.5,
+                    }}
+                  >
+                    {playerPageIndex > 0 && (
+                      <Button onClick={() => setPlayerPageIndex((index) => index - 1)} size="small">
+                        Previous 100
+                      </Button>
+                    )}
+                    {(hasLoadedNextPlayerPage || hasMorePlayers) && (
+                      <Button
+                        disabled={fetchingMorePlayers}
+                        onClick={async () => {
+                          if (hasLoadedNextPlayerPage) {
+                            setPlayerPageIndex((index) => index + 1);
+                            return;
+                          }
+                          if (hasMorePlayers) {
+                            const result = await fetchMorePlayers();
+                            const newPage = result.data?.pages[result.data.pages.length - 1];
+                            if (!result.isError && newPage && newPage.length > 0) {
+                              setPlayerPageIndex((index) => index + 1);
+                            }
+                          }
+                        }}
+                        size="small"
+                      >
+                        {fetchingMorePlayers
+                          ? 'Loading players…'
+                          : hasLoadedNextPlayerPage
+                            ? 'Next 100'
+                            : 'Load next 100'}
+                      </Button>
+                    )}
+                  </Box>
+                )}
+              </>
             )}
           </>
         )}

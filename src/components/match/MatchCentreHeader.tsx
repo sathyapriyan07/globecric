@@ -75,16 +75,13 @@ function MatchTeamScore({
           color="text.secondary"
           sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: { xs: 12, sm: 14 } }}
         >
-          {team.name}
+          {team.shortCode}
         </MuiLink>
       ) : (
         <Typography noWrap color="text.secondary" sx={{ fontSize: { xs: 12, sm: 14 } }}>
-          {team.name}
+          {team.shortCode}
         </Typography>
       )}
-      <Typography noWrap sx={{ fontSize: { xs: 11, sm: 12 }, fontWeight: 600 }}>
-        {team.shortCode}
-      </Typography>
     </Box>
   );
 
@@ -112,7 +109,7 @@ function MatchTeamScore({
     <Stack
       direction="row"
       spacing={{ xs: 1, sm: 1.5 }}
-      sx={{ minWidth: 0, alignItems: 'center' }}
+      sx={{ width: '100%', minWidth: 0, alignItems: 'center', justifyContent: 'space-between' }}
     >
       {align === 'left' ? (
         <>

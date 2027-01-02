@@ -2,9 +2,9 @@ import { createTheme } from '@mui/material/styles';
 
 export function createGlobeCricTheme(mode: 'light' | 'dark') {
   const isDark = mode === 'dark';
-  const appFontFamily = '"Bricolage Grotesque", sans-serif';
-  const displayFontFamily = '"Bricolage Grotesque", sans-serif';
-  const dataFontFamily = '"Bricolage Grotesque", sans-serif';
+  const appFontFamily = '"Montserrat", sans-serif';
+  const displayFontFamily = '"Montserrat", sans-serif';
+  const dataFontFamily = '"Montserrat", sans-serif';
 
   return createTheme({
     palette: {

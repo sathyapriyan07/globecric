@@ -26,7 +26,6 @@ import { PillNavTabs } from '../components/ui/PillNavTabs';
 import { SetupBanner } from '../components/SetupBanner';
 import {
   useAllMatchesForResults,
-  usePlayerMatchActivity,
   useYearMatchStats,
   type YearBattingRow,
   type YearBowlingRow,
@@ -694,12 +693,6 @@ export function TeamDetailPage() {
     isError: playersError,
     error: playersLoadError,
   } = usePlayers(undefined, false);
-  const {
-    data: matchActivity,
-    isLoading: activityLoading,
-    isError: activityError,
-    error: activityLoadError,
-  } = usePlayerMatchActivity();
   const [selectedSquadYear, setSelectedSquadYear] = useState('');
 
   const team = teams.find((item) => item.id === id);
@@ -739,33 +732,31 @@ export function TeamDetailPage() {
     [players, id]
   );
   const teamYears = useMemo(() => {
-    if (!team || !matchActivity) return [];
+    if (!team) return [];
     const years = new Set<string>();
-    for (const entry of Object.values(matchActivity.byPlayer)) {
-      for (const [year, yearData] of Object.entries(entry.byYear)) {
-        if (Object.keys(yearData.teams).some((name) => teamNameMatches(name, team))) {
-          years.add(year);
-        }
+    for (const player of players) {
+      const teamLink = player.teams?.find((assignedTeam) => assignedTeam.id === team.id);
+      for (const year of teamLink?.seasons ?? []) {
+        if (Number.isInteger(year)) years.add(String(year));
       }
     }
     return [...years].sort((a, b) => b.localeCompare(a));
-  }, [matchActivity, team]);
+  }, [players, team]);
   const yearOptions = useMemo(() => [CURRENT_SQUAD, ...teamYears], [teamYears]);
   const historicalRoster = useMemo(
     () =>
       players
         .filter((player) => {
           if (!team || !selectedSquadYear || selectedSquadYear === CURRENT_SQUAD) return false;
-          const teamsForYear =
-            matchActivity?.byPlayer[player.id]?.byYear[selectedSquadYear]?.teams ?? {};
-          return Object.keys(teamsForYear).some((name) => teamNameMatches(name, team));
+          const teamLink = player.teams?.find((assignedTeam) => assignedTeam.id === team.id);
+          return teamLink?.seasons?.includes(Number(selectedSquadYear)) ?? false;
         })
         .sort(
           (a, b) =>
             ROLES_ORDER.indexOf(a.role) - ROLES_ORDER.indexOf(b.role) ||
             a.name.localeCompare(b.name)
         ),
-    [players, team, selectedSquadYear, matchActivity]
+    [players, team, selectedSquadYear]
   );
   const displaySquadYear = selectedSquadYear || teamYears[0] || CURRENT_SQUAD;
   const leaderboardMatches = useMemo(
@@ -911,12 +902,11 @@ export function TeamDetailPage() {
   );
 
   useEffect(() => {
-    if (teamsLoading || playersLoading || activityLoading) return;
+    if (teamsLoading || playersLoading) return;
     if (!selectedSquadYear || !yearOptions.includes(selectedSquadYear)) {
       setSelectedSquadYear(teamYears[0] ?? CURRENT_SQUAD);
     }
   }, [
-    activityLoading,
     playersLoading,
     selectedSquadYear,
     teamYears,
@@ -1173,12 +1163,6 @@ export function TeamDetailPage() {
                 <SearchableYearSelect value={displaySquadYear} options={yearOptions} onChange={setSelectedSquadYear} hideLabel />
               </div>
             </div>
-            {activityError && (
-              <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
-                Historical squad years are unavailable:{' '}
-                {activityLoadError instanceof Error ? activityLoadError.message : 'match history could not be loaded'}
-              </p>
-            )}
             {roster.length === 0 ? (
               <div className="apple-card rounded-2xl bg-white dark:bg-[#1C1C21] p-8 text-center space-y-3">
                 <Users className="mx-auto w-8 h-8 text-[#86868B]" />
@@ -1188,7 +1172,7 @@ export function TeamDetailPage() {
                 <p className="text-sm text-[#6E6E73] dark:text-[#A1A1AA]">
                   {displaySquadYear === CURRENT_SQUAD
                     ? 'The squad will appear here when players are assigned to this team.'
-                    : 'No linked player match appearances were found for this team and year.'}
+                    : 'No players are linked to this team for this season.'}
                 </p>
                 <Link to="/players" className="inline-flex items-center gap-2 text-sm font-semibold text-[#007AFF] dark:text-[#64B5F6]">
                   Browse players <ArrowRight className="w-4 h-4" />

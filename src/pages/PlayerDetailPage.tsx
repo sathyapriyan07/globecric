@@ -48,6 +48,7 @@ import {
   getMatchLeagueInfo,
 } from '../lib/resultsLeague';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { useTheme } from '../context/ThemeContext';
 import type { CricketFormat, CricketMatch, League, PlayerRole, PlayerTeamSummary } from '../types/database';
 
 const TEAM_SHORT_CODES: Record<string, string> = {
@@ -492,6 +493,124 @@ function getPlayerMatchResult(entry: PlayerMatchScoreEntry): 'W' | 'L' | null {
   if (winner === playerTeam) return 'W';
   if (winner === opponent) return 'L';
   return null;
+}
+
+function PlayerCareerMatchCard({
+  entry,
+  role,
+  label,
+}: {
+  entry: PlayerMatchScoreEntry;
+  role: PlayerRole;
+  label: 'First match' | 'Last / recent match';
+}) {
+  const result = getPlayerMatchResult(entry);
+  const battingEntries = entry.battingEntries.filter(
+    (batting) => !batting.did_not_bat && !batting.innings?.super_over
+  );
+  const bowlingEntries = entry.bowlingEntries.filter((bowling) => !bowling.innings?.super_over);
+  const competition =
+    entry.match.tournament?.name?.trim() ||
+    entry.match.series_name?.trim() ||
+    entry.match.tournament?.short_code?.trim() ||
+    entry.match.league?.name?.trim() ||
+    'Other';
+
+  return (
+    <Card variant="outlined" sx={{ overflow: 'hidden' }}>
+      <CardContent sx={{ p: { xs: 1.5, sm: 2 } }}>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+            {label}
+          </span>
+          {result && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                result === 'W'
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-red-500/10 text-red-600 dark:text-red-400'
+              }`}
+            >
+              {result === 'W' ? 'Won' : 'Lost'}
+            </span>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <div className="min-w-0">
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
+              vs {entry.opponentName || 'Opponent'}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+              {competition}
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 0.75, fontWeight: 600 }}>
+              {formatDayMonth(entry.match.match_date)} {getMatchYear(entry.match)}
+              {entry.match.venue ? ` · ${entry.match.venue}` : ''}
+            </Typography>
+            {entry.match.match_number && (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.35 }}>
+                {formatMatchOrdinal(entry.match.match_number, getMatchDisplayFormat(entry.match))}
+              </Typography>
+            )}
+          </div>
+
+          <Link
+            to={`/matches/${entry.match.id}`}
+            className="inline-flex h-8 items-center justify-center rounded-full border border-border px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/5"
+          >
+            Scorecard
+          </Link>
+        </div>
+
+        <Divider sx={{ my: 1.5 }} />
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          {role !== 'BOWL' && (
+            <div className="min-w-0">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#86868B]">Batting</p>
+              {battingEntries.length > 0 ? battingEntries.map((batting) => {
+                const runs = Number(batting.runs) || 0;
+                const balls = Number(batting.balls) || 0;
+                const strikeRate =
+                  Number(batting.strike_rate) ||
+                  (balls > 0 ? (runs / balls) * 100 : 0);
+                return (
+                  <Typography key={batting.id} variant="body2" sx={{ fontWeight: 600 }}>
+                    {runs}{batting.is_not_out ? '*' : ''} <span className="font-normal text-muted-foreground">({balls})</span>
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">SR {strikeRate.toFixed(2)}</span>
+                  </Typography>
+                );
+              }) : (
+                <Typography variant="body2" color="text.secondary">
+                  {entry.battingEntries.some((batting) => batting.did_not_bat) ? 'Did not bat' : 'No batting score'}
+                </Typography>
+              )}
+            </div>
+          )}
+
+          {(role === 'AR' || role === 'BOWL') && (
+            <div className="min-w-0">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#86868B]">Bowling</p>
+              {bowlingEntries.length > 0 ? bowlingEntries.map((bowling) => {
+                const runsConceded = Number(bowling.runs_conceded) || 0;
+                return (
+                  <Typography key={bowling.id} variant="body2" sx={{ fontWeight: 600 }}>
+                    {bowling.wickets}/{runsConceded}
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      {bowling.overs} overs
+                    </span>
+                  </Typography>
+                );
+              }) : (
+                <Typography variant="body2" color="text.secondary">Did not bowl</Typography>
+              )}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function PlayerMatchScoreRow({ entry, role }: { entry: PlayerMatchScoreEntry; role: PlayerRole }) {
@@ -946,8 +1065,9 @@ function PerformanceSplitTable({
 
 export function PlayerDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { isDark } = useTheme();
   const [activePageTab, setActivePageTab] = useState<
-    'overview' | 'matches' | 'performance' | 'info'
+    'overview' | 'career' | 'matches' | 'performance' | 'info'
   >('overview');
   const { data: player, isLoading, isError, error } = usePlayerById(id);
   const {
@@ -990,6 +1110,19 @@ export function PlayerDetailPage() {
     () => matchScores.filter((entry) => entry.match.format === activeFormat),
     [matchScores, activeFormat]
   );
+  const careerMatchEntries = useMemo(() => {
+    const dated = [...formatMatchScores].sort((a, b) =>
+      (a.match.match_date || '').localeCompare(b.match.match_date || '')
+    );
+    const firstMatch = dated.find((entry) => Boolean(entry.match.match_date)) ?? dated[0] ?? null;
+    const recentMatch =
+      [...dated]
+        .reverse()
+        .find((entry) => Boolean(entry.match.match_date)) ??
+      dated[dated.length - 1] ??
+      null;
+    return { firstMatch, recentMatch };
+  }, [formatMatchScores]);
   const {
     data: playerAnalytics,
     isLoading: isPlayerAnalyticsLoading,
@@ -1693,6 +1826,7 @@ export function PlayerDetailPage() {
 
   const playerDetailTabs = [
     { key: 'overview', label: 'Overview' },
+    { key: 'career', label: 'Career' },
     { key: 'matches', label: 'Matches' },
     { key: 'performance', label: 'Performance' },
     { key: 'info', label: 'Info' },
@@ -1700,9 +1834,20 @@ export function PlayerDetailPage() {
 
   return (
     <main className="min-h-screen w-full bg-background pb-8 text-foreground">
-      <div className="relative left-1/2 w-screen -translate-x-1/2 bg-background pb-4 text-foreground">
-        <section className="mx-auto max-w-7xl px-3 pb-0.5 pt-3 sm:px-8 sm:pt-4">
-          <div className="mb-4 flex items-center gap-1.5 text-[11px] font-medium text-[#555]">
+      <div className="relative left-1/2 w-screen -translate-x-1/2 bg-background text-foreground">
+        <section
+          className="relative isolate mx-auto max-w-7xl px-3 pt-3 sm:px-8 sm:pt-4"
+        >
+          <img
+            src="/assets/player-detail-hero.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-center"
+            style={{
+              filter: isDark ? 'brightness(0.72) saturate(0.9)' : 'none',
+            }}
+          />
+          <div className={`mb-4 flex items-center gap-1.5 text-[11px] font-medium ${isDark ? 'text-white/70' : 'text-[#1D1D1F]/75'}`}>
             <Link to="/" className="transition-colors hover:text-white">
               Home
             </Link>
@@ -1710,15 +1855,9 @@ export function PlayerDetailPage() {
             <span className="truncate text-foreground">{playerFullName}</span>
           </div>
 
-          <article className="relative isolate flex items-center gap-3 overflow-hidden px-1 pb-4 text-left text-foreground sm:gap-6 sm:px-2">
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 z-0 hidden opacity-30"
-              style={{
-                backgroundImage:
-                  'repeating-conic-gradient(from 220deg at 50% 100%, rgba(32,92,170,.45) 0deg 7deg, transparent 7deg 23deg)',
-              }}
-            />
+          <article
+            className="relative isolate flex items-center gap-3 overflow-hidden pb-4 text-left text-foreground sm:gap-6"
+          >
 
             <img
               src={playerImageSrc}
@@ -1740,7 +1879,7 @@ export function PlayerDetailPage() {
                 backgroundImage: 'none',
               }}
             >
-              <h1 className="mb-2 pl-2 font-display text-lg font-bold leading-tight sm:text-2xl">
+              <h1 className={`mb-2 pl-2 font-display text-lg font-bold leading-tight sm:text-2xl ${isDark ? 'text-white' : 'text-[#1D1D1F]'}`}>
                 {playerFullName}
               </h1>
               <dl className="grid w-full grid-cols-2">
@@ -1787,10 +1926,10 @@ export function PlayerDetailPage() {
                         : ''
                     }`}
                   >
-                    <dt className="text-[9px] font-medium leading-4 text-muted-foreground sm:text-[10px]">
+                    <dt className={`text-[9px] font-medium leading-4 sm:text-[10px] ${isDark ? 'text-white/70' : 'text-[#1D1D1F]/65'}`}>
                       {item.label}
                     </dt>
-                    <dd className="break-words text-xs font-semibold leading-4 text-foreground sm:text-[13px]">
+                    <dd className={`break-words text-xs font-semibold leading-4 sm:text-[13px] ${isDark ? 'text-white' : 'text-[#1D1D1F]'}`}>
                       {item.value}
                     </dd>
                   </div>
@@ -1882,6 +2021,53 @@ export function PlayerDetailPage() {
             </div>
           </section>
           {assignedTeams.length > 0 && <PlayerTeamSeasonStack teams={assignedTeams} />}
+        </section>
+      )}
+
+      {activePageTab === 'career' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-semibold">Career Matches</h2>
+              <p className="mt-1 text-xs text-[#6E6E73] dark:text-[#A1A1AA]">
+                First and most recent {activeFormat} appearances.
+              </p>
+            </div>
+            {FormatSelector}
+          </div>
+
+          {isMatchScoresLoading ? (
+            <Box role="status" aria-label="Loading player career matches" sx={{ display: 'grid', gap: 1.5 }}>
+              <Skeleton variant="rounded" height={180} />
+              <Skeleton variant="rounded" height={180} />
+            </Box>
+          ) : isMatchScoresError ? (
+            <Alert severity="error">Could not load player career matches. Please try again.</Alert>
+          ) : careerMatchEntries.firstMatch || careerMatchEntries.recentMatch ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {careerMatchEntries.firstMatch && (
+                <PlayerCareerMatchCard
+                  entry={careerMatchEntries.firstMatch}
+                  role={player.role}
+                  label="First match"
+                />
+              )}
+              {careerMatchEntries.recentMatch &&
+                careerMatchEntries.recentMatch.match.id !== careerMatchEntries.firstMatch?.match.id && (
+                <PlayerCareerMatchCard
+                  entry={careerMatchEntries.recentMatch}
+                  role={player.role}
+                  label="Last / recent match"
+                />
+              )}
+            </div>
+          ) : (
+            <Card variant="outlined" sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
+              <Typography variant="body2">
+                No {activeFormat} match scorecards linked to {player.name} yet.
+              </Typography>
+            </Card>
+          )}
         </section>
       )}
 

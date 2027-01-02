@@ -7,7 +7,6 @@ import { normalizePlayerName } from '../lib/playerMatcher';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { matchEditSchema } from '../lib/validation';
 import { queryKeys as coreQueryKeys } from './useQueries';
-import { playerRankingQueryKeys } from './usePlayerRankings';
 import type {
   CricketFormat,
   CricketMatch,
@@ -4277,10 +4276,6 @@ export function useRecalculatePlayerStatsMutation() {
         }
       }
 
-      notify('Refreshing player rankings…');
-      const { error: rankingsError } = await sb.rpc('refresh_player_rankings');
-      if (rankingsError) throw new Error(rankingsError.message);
-
       return {
         ...engineRes,
         playerUpdates,
@@ -4296,7 +4291,6 @@ export function useRecalculatePlayerStatsMutation() {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: matchQueryKeys.dashboardMetrics });
       qc.invalidateQueries({ queryKey: coreQueryKeys.leagues(false) });
-      qc.invalidateQueries({ queryKey: playerRankingQueryKeys.all });
     },
   });
 }

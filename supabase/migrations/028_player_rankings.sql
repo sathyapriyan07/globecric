@@ -1,5 +1,6 @@
 alter table public.leagues
-  add column if not exists ranking_weight numeric(4, 3) not null default 1.000;
+  add column if not exists ranking_weight numeric(4, 3) not null default 1.000
+    check (ranking_weight between 0.500 and 1.500);
 
 update public.leagues
 set ranking_weight = case upper(code)
@@ -21,7 +22,7 @@ create table if not exists public.player_rankings (
   period_label text not null,
   rank_position integer not null check (rank_position > 0),
   previous_rank integer,
-  rating numeric(6, 2) not null check (rating between 50 and 1000),
+  rating numeric(6, 2) not null check (rating between 0 and 1000),
   rating_delta numeric(7, 2),
   matches_played integer not null check (matches_played >= 0),
   primary_stat_label text not null,
@@ -40,6 +41,8 @@ drop policy if exists "player_rankings_select_all" on public.player_rankings;
 create policy "player_rankings_select_all"
   on public.player_rankings for select
   using (true);
+
+grant select on public.player_rankings to anon, authenticated;
 
 create or replace function public.player_rank_metric_score(
   p_value numeric,
@@ -161,14 +164,16 @@ begin
       sm.*,
       'all_time'::text as period_type,
       'All-time'::text as period_label,
-      sm.scope_weight as stat_weight
+      sm.scope_weight as stat_weight,
+      case when sm.scope = 'all_leagues' then sm.league_weight else 1.000 end as league_factor
     from scoped_matches sm
     union all
     select
       sm.*,
       'current'::text,
       'Last 12 months'::text,
-      sm.scope_weight * exp(-0.002 * greatest(current_date - sm.match_date, 0))::numeric
+      sm.scope_weight * exp(-0.002 * greatest(current_date - sm.match_date, 0))::numeric,
+      case when sm.scope = 'all_leagues' then sm.league_weight else 1.000 end
     from scoped_matches sm
     where sm.match_date >= current_date - interval '365 days'
     union all
@@ -176,7 +181,8 @@ begin
       sm.*,
       'season_' || lower(regexp_replace(sm.season_label, '[^a-zA-Z0-9]+', '_', 'g')),
       sm.season_label,
-      sm.scope_weight
+      sm.scope_weight,
+      case when sm.scope = 'all_leagues' then sm.league_weight else 1.000 end
     from scoped_matches sm
     where sm.season_label is not null
   ),
@@ -257,6 +263,7 @@ begin
       periods.match_id,
       periods.match_date,
       periods.stat_weight,
+      periods.league_factor,
       stats.has_batting,
       stats.has_bowling,
       stats.innings_played,
@@ -281,6 +288,7 @@ begin
       rows.period_type,
       min(rows.period_label) as period_label,
       count(distinct rows.match_id)::integer as matches_played,
+      avg(rows.league_factor)::numeric as average_league_weight,
       (count(distinct rows.match_id) filter (where rows.has_batting))::integer as batting_matches,
       (count(distinct rows.match_id) filter (where rows.has_bowling))::integer as bowling_matches,
       (sum(rows.balls_faced) filter (where rows.has_batting))::numeric as raw_batting_balls,
@@ -302,7 +310,7 @@ begin
   derived_stats as (
     select
       stats.*,
-      coalesce(stats.weighted_runs / greatest(stats.weighted_dismissals, 1), 0)::numeric as batting_average,
+      coalesce(stats.weighted_runs / nullif(stats.weighted_dismissals, 0), stats.weighted_runs, 0)::numeric as batting_average,
       coalesce(stats.weighted_runs * 100 / nullif(stats.weighted_batting_balls, 0), 0)::numeric as strike_rate,
       coalesce(stats.weighted_runs / nullif(stats.weighted_batting_matches, 0), 0)::numeric as runs_per_match,
       coalesce(
@@ -354,17 +362,36 @@ begin
     select
       qualified.*,
       round(
-        0.35 * public.player_rank_metric_score(
-          qualified.batting_average, distributions.avg_average, distributions.std_average
-        )
-        + 0.35 * public.player_rank_metric_score(
-          qualified.strike_rate, distributions.avg_strike_rate, distributions.std_strike_rate
-        )
-        + 0.20 * public.player_rank_metric_score(
-          qualified.runs_per_match, distributions.avg_runs_per_match, distributions.std_runs_per_match
-        )
-        + 0.10 * public.player_rank_metric_score(
-          qualified.boundary_percent, distributions.avg_boundary_percent, distributions.std_boundary_percent
+        greatest(
+          50,
+          least(
+            1000,
+            (
+              0.35 * public.player_rank_metric_score(
+                qualified.batting_average,
+                distributions.avg_average,
+                distributions.std_average
+              )
+              + 0.35 * public.player_rank_metric_score(
+                qualified.strike_rate,
+                distributions.avg_strike_rate,
+                distributions.std_strike_rate
+              )
+              + 0.20 * public.player_rank_metric_score(
+                qualified.runs_per_match,
+                distributions.avg_runs_per_match,
+                distributions.std_runs_per_match
+              )
+              + 0.10 * public.player_rank_metric_score(
+                qualified.boundary_percent,
+                distributions.avg_boundary_percent,
+                distributions.std_boundary_percent
+              )
+            ) * case
+              when qualified.scope = 'all_leagues' then qualified.average_league_weight
+              else 1.000
+            end
+          )
         ),
         2
       )::numeric(6, 2) as batting_rating
@@ -398,22 +425,38 @@ begin
     select
       qualified.*,
       round(
-        0.40 * public.player_rank_metric_score(
-          qualified.economy, distributions.avg_economy, distributions.std_economy, true
-        )
-        + 0.30 * public.player_rank_metric_score(
-          qualified.wickets_per_match,
-          distributions.avg_wickets_per_match,
-          distributions.std_wickets_per_match
-        )
-        + 0.20 * public.player_rank_metric_score(
-          qualified.bowling_strike_rate,
-          distributions.avg_bowling_strike_rate,
-          distributions.std_bowling_strike_rate,
-          true
-        )
-        + 0.10 * public.player_rank_metric_score(
-          qualified.dot_percent, distributions.avg_dot_percent, distributions.std_dot_percent
+        greatest(
+          50,
+          least(
+            1000,
+            (
+              0.40 * public.player_rank_metric_score(
+                qualified.economy,
+                distributions.avg_economy,
+                distributions.std_economy,
+                true
+              )
+              + 0.30 * public.player_rank_metric_score(
+                qualified.wickets_per_match,
+                distributions.avg_wickets_per_match,
+                distributions.std_wickets_per_match
+              )
+              + 0.20 * public.player_rank_metric_score(
+                qualified.bowling_strike_rate,
+                distributions.avg_bowling_strike_rate,
+                distributions.std_bowling_strike_rate,
+                true
+              )
+              + 0.10 * public.player_rank_metric_score(
+                qualified.dot_percent,
+                distributions.avg_dot_percent,
+                distributions.std_dot_percent
+              )
+            ) * case
+              when qualified.scope = 'all_leagues' then qualified.average_league_weight
+              else 1.000
+            end
+          )
         ),
         2
       )::numeric(6, 2) as bowling_rating

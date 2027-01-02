@@ -16,6 +16,7 @@ const LeagueDetailPage = lazy(() => import('./pages/LeagueDetailPage').then((mod
 const LeaguesPage = lazy(() => import('./pages/LeaguesPage').then((module) => ({ default: module.LeaguesPage })));
 const PlayerDetailPage = lazy(() => import('./pages/PlayerDetailPage').then((module) => ({ default: module.PlayerDetailPage })));
 const PlayersPage = lazy(() => import('./pages/PlayersPage').then((module) => ({ default: module.PlayersPage })));
+const RankingsPage = lazy(() => import('./pages/RankingsPage').then((module) => ({ default: module.RankingsPage })));
 const PublicMatchScorecardPage = lazy(() => import('./pages/PublicMatchScorecardPage').then((module) => ({ default: module.PublicMatchScorecardPage })));
 const ResultsPage = lazy(() => import('./pages/ResultsPage').then((module) => ({ default: module.ResultsPage })));
 const ScorecardDownloaderPage = lazy(() => import('./pages/ScorecardDownloaderPage').then((module) => ({ default: module.ScorecardDownloaderPage })));
@@ -57,6 +58,7 @@ export default function App() {
                       <Route path="/teams" element={<TeamsPage />} />
                       <Route path="/teams/:id" element={<TeamDetailPage />} />
                       <Route path="/players" element={<PlayersPage />} />
+                      <Route path="/rankings" element={<RankingsPage />} />
                       <Route path="/players/:id" element={<PlayerDetailPage />} />
                       <Route path="/search" element={<SearchPage />} />
                       <Route path="/results" element={<ResultsPage />} />

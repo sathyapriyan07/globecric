@@ -41,6 +41,7 @@ const tabs = [
 
 const defaultActions: QuickAction[] = [
   { label: 'Players', icon: UsersRound, to: '/players' },
+  { label: 'Rankings', icon: Trophy, to: '/rankings' },
   { label: 'Downloader', icon: Download, to: '/downloader' },
   { label: 'Results', icon: CalendarDays, to: '/results' },
   { label: 'Leagues', icon: ReceiptLong, to: '/leagues' },

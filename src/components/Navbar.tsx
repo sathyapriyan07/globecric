@@ -53,7 +53,16 @@ export function Navbar() {
           sx={{ flexShrink: 0 }}
           aria-label="Globecric home"
         >
-          <Typography sx={{ fontWeight: 600, fontSize: 16 }}>
+          <Typography
+            sx={{
+              fontFamily: '"Hundred Display", sans-serif',
+              fontWeight: 400,
+              fontSize: 16,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              wordSpacing: '0.12em',
+            }}
+          >
             Globecric
           </Typography>
         </Link>

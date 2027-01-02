@@ -15,9 +15,12 @@ export interface MatchHeaderTeam {
   href: string | null;
 }
 
-function MatchTeamMark({ team }: { team: MatchHeaderTeam }) {
+function MatchTeamMark({ team, size = 'score' }: { team: MatchHeaderTeam; size?: 'score' | 'result' }) {
   const [failed, setFailed] = useState(false);
   const logo = sanitizeUrl(team.logoUrl);
+  const markSize = size === 'result'
+    ? { xs: 64, sm: 76 }
+    : { xs: 56, sm: 68 };
 
   if (logo && !failed) {
     return (
@@ -30,7 +33,7 @@ function MatchTeamMark({ team }: { team: MatchHeaderTeam }) {
         decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        sx={{ width: { xs: 36, sm: 44 }, height: { xs: 36, sm: 44 }, flexShrink: 0, objectFit: 'contain' }}
+        sx={{ width: markSize, height: markSize, flexShrink: 0, objectFit: 'contain' }}
       />
     );
   }
@@ -41,8 +44,8 @@ function MatchTeamMark({ team }: { team: MatchHeaderTeam }) {
       aria-hidden="true"
       sx={{
         display: 'grid',
-        width: { xs: 36, sm: 44 },
-        height: { xs: 36, sm: 44 },
+        width: markSize,
+        height: markSize,
         flexShrink: 0,
         placeItems: 'center',
         bgcolor: team.color || 'primary.main',
@@ -63,36 +66,17 @@ function MatchTeamScore({
   team: MatchHeaderTeam;
   align: 'left' | 'right';
 }) {
-  const textAlign = align === 'right' ? 'right' : 'left';
   const scoreTextAlign = align === 'right' ? 'left' : 'right';
-  const teamDetails = (
-    <Box sx={{ minWidth: 0, textAlign }}>
-      {team.href ? (
-        <MuiLink
-          component={RouterLink}
-          to={team.href}
-          underline="hover"
-          color="text.secondary"
-          sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: { xs: 12, sm: 14 } }}
-        >
-          {team.shortCode}
-        </MuiLink>
-      ) : (
-        <Typography noWrap color="text.secondary" sx={{ fontSize: { xs: 12, sm: 14 } }}>
-          {team.shortCode}
-        </Typography>
-      )}
-    </Box>
-  );
-
   const teamScore = (
     <Box sx={{ flexShrink: 0, textAlign: scoreTextAlign }}>
       <Typography
         sx={{
           whiteSpace: 'nowrap',
+          fontFamily: '"Hundred Display", sans-serif',
           fontSize: { xs: 20, sm: 24 },
           lineHeight: 1.25,
-          fontWeight: 600,
+          fontWeight: 400,
+          letterSpacing: '0.04em',
         }}
       >
         {team.score}
@@ -114,13 +98,11 @@ function MatchTeamScore({
       {align === 'left' ? (
         <>
           <MatchTeamMark team={team} />
-          {teamDetails}
           {teamScore}
         </>
       ) : (
         <>
           {teamScore}
-          {teamDetails}
           <MatchTeamMark team={team} />
         </>
       )}
@@ -184,18 +166,24 @@ export function TeamScoreComparison({
       sx={{
         display: 'grid',
         minWidth: 0,
-        gridTemplateColumns: 'minmax(0, 1fr) 24px minmax(0, 1fr)',
+        gridTemplateColumns: 'minmax(0, 1fr) 28px minmax(0, 1fr)',
         alignItems: 'center',
         gap: { xs: 1, sm: 2 },
         mt: 1.5,
         py: { xs: 2, sm: 2.5 },
-        borderTop: 1,
-        borderBottom: 1,
-        borderColor: 'divider',
       }}
     >
       <MatchTeamScore team={homeTeam} align="left" />
-      <Typography align="center" color="text.secondary" sx={{ fontSize: 10, fontWeight: 500 }}>
+      <Typography
+        align="center"
+        color="text.secondary"
+        sx={{
+          fontFamily: '"Hundred Display", sans-serif',
+          fontSize: 12,
+          fontWeight: 400,
+          textTransform: 'uppercase',
+        }}
+      >
         vs
       </Typography>
       <MatchTeamScore team={awayTeam} align="right" />
@@ -203,17 +191,79 @@ export function TeamScoreComparison({
   );
 }
 
-export function MatchResult({ result }: { result: string }) {
+function getTeamByResult(
+  result: string,
+  homeTeam: MatchHeaderTeam,
+  awayTeam: MatchHeaderTeam
+): MatchHeaderTeam | null {
+  const normalized = result.trim().toLowerCase();
+  if (!normalized) return null;
+  const candidates = [homeTeam, awayTeam];
+  return candidates.find((team) =>
+    normalized.includes(team.name.trim().toLowerCase()) ||
+    normalized.includes(team.shortCode.trim().toLowerCase())
+  ) ?? null;
+}
+
+function getContrastText(hex: string | null): string {
+  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return '#FFFFFF';
+  const red = parseInt(hex.slice(1, 3), 16);
+  const green = parseInt(hex.slice(3, 5), 16);
+  const blue = parseInt(hex.slice(5, 7), 16);
+  const luminance = (red * 299 + green * 587 + blue * 114) / 1000;
+  return luminance > 150 ? '#111111' : '#FFFFFF';
+}
+
+export function MatchResult({
+  result,
+  homeTeam,
+  awayTeam,
+}: {
+  result: string;
+  homeTeam: MatchHeaderTeam;
+  awayTeam: MatchHeaderTeam;
+}) {
   if (!result) return null;
 
+  const winner = getTeamByResult(result, homeTeam, awayTeam);
+  const background = winner?.color || 'primary.main';
+  const textColor = getContrastText(winner?.color ?? null);
+
   return (
-    <Typography
-      color="primary.main"
-      align="center"
-      sx={{ mt: 1.5, fontSize: 14, fontWeight: 500 }}
+    <Box
+      sx={{
+        mt: 1.5,
+        minHeight: { xs: 96, sm: 112 },
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        alignItems: 'center',
+        gap: { xs: 2, sm: 4 },
+        px: { xs: 2.5, sm: 4 },
+        py: { xs: 1.25, sm: 1.75 },
+        bgcolor: background,
+        color: textColor,
+        overflow: 'hidden',
+      }}
     >
-      {result}
-    </Typography>
+      <Typography
+        component="p"
+        sx={{
+          maxWidth: 620,
+          fontFamily: '"Hundred Display", sans-serif',
+          fontSize: { xs: 16, sm: 20 },
+          lineHeight: 1.02,
+          fontWeight: 400,
+          textTransform: 'uppercase',
+          letterSpacing: '0.04em',
+          wordSpacing: '0.12em',
+        }}
+      >
+        {result}
+      </Typography>
+      {winner && (
+        <MatchTeamMark team={winner} size="result" />
+      )}
+    </Box>
   );
 }
 
@@ -262,38 +312,8 @@ export function MatchHeader({
           {matchOrdinal}: {homeTeam.name} vs {awayTeam.name}
         </Typography>
 
-        <Stack direction="row" spacing={2} sx={{ mt: 2, alignItems: 'center', justifyContent: 'space-between' }}>
-          <Typography noWrap color="text.secondary" sx={{ minWidth: 0, fontSize: 12, fontWeight: 500 }}>
-            {seriesLabel}
-            {stage ? ` · ${stage}` : ''}
-          </Typography>
-          <Stack direction="row" spacing={0.75} sx={{ flexShrink: 0, alignItems: 'center' }}>
-            {status === 'Live' && (
-              <Box aria-hidden="true" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'error.main' }} />
-            )}
-            <Typography color="text.secondary" sx={{ fontSize: 11, fontWeight: 500 }}>
-              {status}
-            </Typography>
-          </Stack>
-        </Stack>
-
         <TeamScoreComparison homeTeam={homeTeam} awayTeam={awayTeam} />
-        <MatchResult result={result} />
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            mt: 1,
-            color: 'text.secondary',
-            justifyContent: 'center',
-            flexWrap: 'wrap',
-            '& > *': { fontSize: 12 },
-          }}
-        >
-          {date && <Typography>{date}</Typography>}
-          {time && <Typography>{time}</Typography>}
-          {venue && <Typography align="center">{venue}</Typography>}
-        </Stack>
+        <MatchResult result={result} homeTeam={homeTeam} awayTeam={awayTeam} />
       </Box>
     </Box>
   );

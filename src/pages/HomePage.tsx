@@ -182,7 +182,21 @@ export function HomePage() {
       <Box component="section" aria-labelledby="home-heading" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.9fr) minmax(0, 1.1fr)' }, gap: { xs: 3, md: 5 }, alignItems: 'end' }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="overline" color="text.secondary">The T20 archive · 2026</Typography>
-          <Typography id="home-heading" component="h1" variant="h2" sx={{ mt: 1.5, maxWidth: 640, fontSize: { xs: '2rem', sm: '2.75rem' }, lineHeight: 1.12 }}>
+          <Typography
+            id="home-heading"
+            component="h1"
+            variant="h2"
+            sx={{
+              mt: 1.5,
+              maxWidth: 640,
+              fontFamily: '"Hundred Display", sans-serif',
+              fontSize: { xs: '2rem', sm: '2.75rem' },
+              lineHeight: 1.12,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              wordSpacing: '0.12em',
+            }}
+          >
             The world of T20, documented
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 1.5, maxWidth: 520, lineHeight: 1.65 }}>

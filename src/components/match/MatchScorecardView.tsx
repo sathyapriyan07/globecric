@@ -1599,11 +1599,6 @@ export function MatchScorecardView({
       {/* Summary Tab */}
       {activeTab === 'summary' ? (
         <div className="mt-3 flex flex-col gap-6">
-          <MatchHighlights
-            result={heroResultText}
-            playerOfTheMatch={potmCardName}
-            tossResult={tossText}
-          />
           {regulationInnings.length > 0 && (
             <section
               className={`order-4 ${compactHeader ? 'px-3' : ''}`}

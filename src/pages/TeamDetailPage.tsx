@@ -1014,7 +1014,15 @@ export function TeamDetailPage() {
         </div>
       </div>
 
-      <header className="px-3 py-4 sm:px-6 sm:py-5">
+      <header
+        className="relative isolate overflow-hidden px-3 py-4 sm:px-6 sm:py-5"
+        style={{
+          backgroundImage: `linear-gradient(135deg, ${accent}D9 0%, ${accent}A6 55%, ${accent}CC 100%), url('/assets/player-detail-hero.png')`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      >
         <Box
           component="section"
           aria-labelledby="team-detail-title"
@@ -1050,7 +1058,17 @@ export function TeamDetailPage() {
               id="team-detail-title"
               component="h1"
               variant="h4"
-              sx={{ fontSize: { xs: 22, sm: 32 }, lineHeight: 1.15, overflowWrap: 'anywhere' }}
+              sx={{
+                color: '#FFFFFF',
+                fontFamily: '"Hundred Display", sans-serif',
+                fontSize: { xs: 22, sm: 32 },
+                lineHeight: 1.15,
+                textTransform: 'uppercase',
+                wordSpacing: '0.12em',
+                letterSpacing: '0.04em',
+                overflowWrap: 'anywhere',
+                textShadow: '0 1px 12px rgba(0, 0, 0, 0.35)',
+              }}
             >
               {team.name}
             </Typography>

@@ -3,6 +3,14 @@
 @import "shadcn/tailwind.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "Hundred Display";
+  src: url("/Hundred Display Web Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 @theme {
   --font-display: "Bricolage Grotesque", sans-serif;
   --font-sans: "Bricolage Grotesque", sans-serif;

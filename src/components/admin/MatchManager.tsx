@@ -253,6 +253,7 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
   const [statusFilter, setStatusFilter] = useState<MatchStatus | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
   const [visibleMatchLimit, setVisibleMatchLimit] = useState(50);
+  const [selectedMatchIds, setSelectedMatchIds] = useState<string[]>([]);
   const deferredSearchTerm = useDeferredValue(searchTerm.trim().toLowerCase());
   const deferredTeamFilter = useDeferredValue(teamFilter.trim().toLowerCase());
 
@@ -299,9 +300,25 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
     [allMatches, deferredSearchTerm, deferredTeamFilter]
   );
   const visibleMatches = filteredMatches.slice(0, visibleMatchLimit);
+  const visibleMatchIds = visibleMatches.map((match) => match.id);
+  const selectedMatchIdSet = useMemo(() => new Set(selectedMatchIds), [selectedMatchIds]);
+  const allVisibleMatchesSelected =
+    visibleMatchIds.length > 0 && visibleMatchIds.every((id) => selectedMatchIdSet.has(id));
 
   useEffect(() => {
     setVisibleMatchLimit(50);
+  }, [
+    leagueFilter,
+    tournamentFilter,
+    seasonFilter,
+    formatFilter,
+    statusFilter,
+    deferredSearchTerm,
+    deferredTeamFilter,
+  ]);
+
+  useEffect(() => {
+    setSelectedMatchIds([]);
   }, [
     leagueFilter,
     tournamentFilter,
@@ -327,6 +344,7 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
   const [editingForm, setEditingForm] = useState<MatchFormState | null>(null);
   const [scorecardEditorMatch, setScorecardEditorMatch] = useState<CricketMatch | null>(null);
   const [confirmDeleteMatch, setConfirmDeleteMatch] = useState<CricketMatch | null>(null);
+  const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [recalcMode, setRecalcMode] = useState<'preserve_manual' | 'derived_only'>('preserve_manual');
@@ -432,6 +450,41 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
   const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     await saveMatchForm(false);
+  };
+
+  const handleDeleteSelectedMatches = async () => {
+    if (selectedMatchIds.length === 0) return;
+    setErrorMsg(null);
+    try {
+      const deletedCount = selectedMatchIds.length;
+      await deleteMatch.mutateAsync(selectedMatchIds);
+      setConfirmDeleteSelected(false);
+      setSelectedMatchIds([]);
+      setToastMsg(
+        `Deleted ${deletedCount} match${deletedCount === 1 ? '' : 'es'} and their scorecards.`
+      );
+    } catch (err) {
+      setConfirmDeleteSelected(false);
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to delete selected matches');
+    }
+  };
+
+  const toggleVisibleMatches = () => {
+    setSelectedMatchIds((current) => {
+      if (allVisibleMatchesSelected) {
+        const visibleIds = new Set(visibleMatchIds);
+        return current.filter((id) => !visibleIds.has(id));
+      }
+      return [...new Set([...current, ...visibleMatchIds])];
+    });
+  };
+
+  const toggleMatchSelection = (matchId: string) => {
+    setSelectedMatchIds((current) =>
+      current.includes(matchId)
+        ? current.filter((id) => id !== matchId)
+        : [...current, matchId]
+    );
   };
 
   const handleRecalculateStats = async () => {
@@ -627,6 +680,23 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
         />
       </div>
 
+      {selectedMatchIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#B42318]/20 bg-white px-4 py-3">
+          <span className="text-xs font-medium text-[#1D1D1F]">
+            {selectedMatchIds.length} match{selectedMatchIds.length === 1 ? '' : 'es'} selected
+          </span>
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteSelected(true)}
+            disabled={deleteMatch.isPending}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#B42318] px-3 py-2 text-xs font-semibold text-white hover:bg-[#912018] disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete selected
+          </button>
+        </div>
+      )}
+
       {/* Matches Table */}
       <div className="apple-card rounded-3xl bg-white overflow-hidden">
         {isLoading ? (
@@ -644,6 +714,14 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F5F5F7]/80 text-[#6E6E73]">
+                  <th className="py-3 px-3">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleMatchesSelected}
+                      onChange={toggleVisibleMatches}
+                      aria-label="Select all visible matches"
+                    />
+                  </th>
                   <th className="py-3 px-4 font-semibold">Match</th>
                   <th className="py-3 px-3 font-semibold">Format / Competition</th>
                   <th className="py-3 px-3 font-semibold">Scorecard</th>
@@ -661,6 +739,14 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
                   const hasScorecard = sortedInnings.length > 0;
                   return (
                     <tr key={m.id} className="hover:bg-[#F5F5F7]/40">
+                      <td className="py-3 px-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedMatchIdSet.has(m.id)}
+                          onChange={() => toggleMatchSelection(m.id)}
+                          aria-label={`Select ${m.title}`}
+                        />
+                      </td>
                       <td className="py-3 px-4">
                         <div className="font-semibold text-[#1D1D1F]">{m.title}</div>
                         <div className="text-[11px] text-[#6E6E73]  mt-0.5">
@@ -800,13 +886,22 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
                   className="space-y-2 rounded-xl border border-black/[0.08] p-3 dark:border-white/[0.1]"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                        {m.title}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">
-                        {m.match_date}
-                        {m.venue ? ` · ${m.venue}` : ''}
+                    <div className="flex min-w-0 items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedMatchIdSet.has(m.id)}
+                        onChange={() => toggleMatchSelection(m.id)}
+                        aria-label={`Select ${m.title}`}
+                        className="mt-1 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          {m.title}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                          {m.match_date}
+                          {m.venue ? ` · ${m.venue}` : ''}
+                        </div>
                       </div>
                     </div>
                     <span
@@ -1501,10 +1596,46 @@ export function MatchManager({ initialTournamentId }: MatchManagerProps = {}) {
                 disabled={deleteMatch.isPending}
                 onClick={async () => {
                   await deleteMatch.mutateAsync(confirmDeleteMatch.id);
+                  setSelectedMatchIds((current) =>
+                    current.filter((id) => id !== confirmDeleteMatch.id)
+                  );
                   setConfirmDeleteMatch(null);
                   setToastMsg('Match deleted.');
                 }}
                 className="rounded-xl px-4 py-2 text-xs font-semibold bg-[#B42318] text-white hover:bg-[#912018]"
+              >
+                {deleteMatch.isPending ? 'Deleting…' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteSelected && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="font-display text-lg font-semibold text-[#1D1D1F]">
+              Delete selected matches?
+            </h3>
+            <p className="text-xs text-[#6E6E73]">
+              This permanently deletes {selectedMatchIds.length} selected match
+              {selectedMatchIds.length === 1 ? '' : 'es'} and their innings, scorecards, and related delivery data.
+              This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteSelected(false)}
+                disabled={deleteMatch.isPending}
+                className="apple-btn-secondary rounded-xl px-4 py-2 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteMatch.isPending || selectedMatchIds.length === 0}
+                onClick={handleDeleteSelectedMatches}
+                className="rounded-xl px-4 py-2 text-xs font-semibold bg-[#B42318] text-white hover:bg-[#912018] disabled:opacity-50"
               >
                 {deleteMatch.isPending ? 'Deleting…' : 'Delete Permanently'}
               </button>

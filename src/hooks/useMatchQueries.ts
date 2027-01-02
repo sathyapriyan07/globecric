@@ -2413,9 +2413,12 @@ export function useUpdateTeamNameLinksMutation() {
 export function useDeleteMatchMutation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (matchId: string) => {
+    mutationFn: async (matchId: string | string[]) => {
       const sb = getSupabase();
-      const { error } = await sb.from('matches').delete().eq('id', matchId);
+      const deleteQuery = sb.from('matches').delete();
+      const { error } = Array.isArray(matchId)
+        ? await deleteQuery.in('id', matchId)
+        : await deleteQuery.eq('id', matchId);
       if (error) throw new Error(error.message);
       return matchId;
     },

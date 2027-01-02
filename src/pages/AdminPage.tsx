@@ -26,6 +26,7 @@ import { ScorecardImporter } from '../components/admin/ScorecardImporter';
 import { CricbuzzScraperImporter } from '../components/admin/CricbuzzScraperImporter';
 import { TeamsManager } from '../components/admin/TeamsManager';
 import { TeamLinksManager } from '../components/admin/TeamLinksManager';
+import { SquadsManager } from '../components/admin/SquadsManager';
 import { TournamentsManager } from '../components/admin/TournamentsManager';
 import { SetupBanner } from '../components/SetupBanner';
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +36,7 @@ type AdminTab =
   | 'dashboard'
   | 'leagues'
   | 'teams'
+  | 'squads'
   | 'team-links'
   | 'tournaments'
   | 'matches'
@@ -154,6 +156,7 @@ where id = '${user.id}';`}
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'leagues', label: 'Leagues', icon: Trophy },
     { id: 'teams', label: 'Teams', icon: Shield },
+    { id: 'squads', label: 'Squads', icon: Users },
     { id: 'team-links', label: 'Team Links', icon: Link2 },
     { id: 'tournaments', label: 'Tournaments', icon: Award },
     { id: 'matches', label: 'Matches', icon: ClipboardList },
@@ -191,6 +194,7 @@ where id = '${user.id}';`}
           {activeTab === 'dashboard' && <AdminDashboard />}
           {activeTab === 'leagues' && <LeaguesManager />}
           {activeTab === 'teams' && <TeamsManager />}
+          {activeTab === 'squads' && <SquadsManager />}
           {activeTab === 'team-links' && <TeamLinksManager />}
           {activeTab === 'tournaments' && (
             <TournamentsManager

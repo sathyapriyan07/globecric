@@ -65,7 +65,19 @@ export function TeamsPage() {
       <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2, pb: 2.5, borderBottom: 1, borderColor: 'divider' }}>
         <Box>
           <Typography variant="overline" color="text.secondary">T20 directory</Typography>
-          <Typography component="h1" variant="h4" sx={{ mt: 0.5 }}>Teams</Typography>
+          <Typography
+            component="h1"
+            variant="h4"
+            sx={{
+              mt: 0.5,
+              fontFamily: '"Hundred Display", sans-serif',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              wordSpacing: '0.12em',
+            }}
+          >
+            Teams
+          </Typography>
         </Box>
         <Typography variant="body2" color="text.secondary" aria-live="polite">
           <Box component="span" sx={{ color: 'text.primary', fontWeight: 500 }}>{filteredTeams.length}</Box>{' '}
@@ -136,7 +148,9 @@ export function TeamsPage() {
       ) : (
         <Box component="section" aria-label="Teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 1.5 }}>
           {filteredTeams.map((team) => {
-            const league = leagues.find((item) => item.id === team.league_id);
+            const nameParts = team.name.trim().split(/\s+/).filter(Boolean);
+            const firstName = nameParts.shift() ?? team.name;
+            const secondName = nameParts.join(' ');
             return (
               <Card
                 key={team.id}
@@ -147,12 +161,40 @@ export function TeamsPage() {
                   <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 72, px: 1.5, py: 1 }}>
                     <TeamEmblem team={team} size="sm" bare />
                     <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 500 }} noWrap>{team.name}</Typography>
-                      <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.25 }}>
-                        {league ? getDisplayCompetitionName(league.name) : 'Independent team'}
+                      <Typography
+                        component="h2"
+                        variant="subtitle1"
+                        sx={{
+                          fontFamily: '"Hundred Display", sans-serif',
+                          fontWeight: 400,
+                          lineHeight: 1,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                          wordSpacing: '0.12em',
+                        }}
+                        noWrap
+                      >
+                        {firstName}
                       </Typography>
+                      {secondName && (
+                        <Typography
+                          component="p"
+                          variant="body2"
+                          sx={{
+                            mt: 0.15,
+                            fontFamily: '"Hundred Display", sans-serif',
+                            fontWeight: 400,
+                            lineHeight: 1,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.04em',
+                            wordSpacing: '0.12em',
+                          }}
+                          noWrap
+                        >
+                          {secondName}
+                        </Typography>
+                      )}
                     </Box>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>{team.short_code}</Typography>
                   </CardContent>
                 </CardActionArea>
               </Card>

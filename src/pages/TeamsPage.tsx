@@ -15,6 +15,8 @@ import {
   Tab,
   Tabs,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { SetupBanner } from '../components/SetupBanner';
@@ -35,6 +37,7 @@ export function TeamsPage() {
   const [search, setSearch] = useState('');
   const [leagueFilter, setLeagueFilter] = useState('ALL');
   const [teamStatusFilter, setTeamStatusFilter] = useState<'active' | 'inactive'>('active');
+  const [cardView, setCardView] = useState<'normal' | 'square'>('normal');
 
   const filteredTeams = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -95,6 +98,25 @@ export function TeamsPage() {
         <Tab value="inactive" label="Inactive teams" sx={{ minHeight: 40, textTransform: 'none' }} />
       </Tabs>
 
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={cardView}
+          aria-label="Team card view"
+          onChange={(_, value: 'normal' | 'square' | null) => {
+            if (value) setCardView(value);
+          }}
+        >
+          <ToggleButton value="normal" sx={{ px: 1.5, textTransform: 'none' }}>
+            Normal
+          </ToggleButton>
+          <ToggleButton value="square" sx={{ px: 1.5, textTransform: 'none' }}>
+            Square
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Box>
+
       <Box component="section" aria-label="Filter teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 280px' }, gap: 2 }}>
         <TextField
           type="search"
@@ -135,9 +157,24 @@ export function TeamsPage() {
           {teamsLoadError instanceof Error ? teamsLoadError.message : 'Unexpected database error'}
         </Alert>
       ) : teamsLoading ? (
-        <Box aria-label="Loading teams" role="status" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 2 }}>
+        <Box
+          aria-label="Loading teams"
+          role="status"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: cardView === 'square'
+              ? { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' }
+              : { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' },
+            gap: 1.5,
+          }}
+        >
           {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} variant="rounded" height={88} />
+            <Skeleton
+              key={index}
+              variant="rounded"
+              height={cardView === 'square' ? undefined : 88}
+              sx={cardView === 'square' ? { aspectRatio: '1' } : undefined}
+            />
           ))}
         </Box>
       ) : filteredTeams.length === 0 ? (
@@ -146,21 +183,62 @@ export function TeamsPage() {
           <Typography color="text.secondary" sx={{ mt: 1 }}>Try another name, code, or league</Typography>
         </Box>
       ) : (
-        <Box component="section" aria-label="Teams" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' }, gap: 1.5 }}>
+        <Box
+          component="section"
+          aria-label="Teams"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: cardView === 'square'
+              ? { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' }
+              : { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(3, 1fr)' },
+            gap: 1.5,
+          }}
+        >
           {filteredTeams.map((team) => {
             const nameParts = team.name.trim().split(/\s+/).filter(Boolean);
             const firstName = nameParts.shift() ?? team.name;
             const secondName = nameParts.join(' ');
+            const teamColor = team.color_hex && /^#[\da-f]{6}$/i.test(team.color_hex)
+              ? team.color_hex
+              : '#2563EB';
             return (
               <Card
                 key={team.id}
                 variant="outlined"
-                sx={{ '&:hover': { borderColor: 'primary.main' } }}
+                sx={{
+                  overflow: 'hidden',
+                  backgroundImage: `linear-gradient(135deg, ${teamColor}D9 0%, ${teamColor}A6 55%, ${teamColor}CC 100%), url('/assets/player-detail-hero.png')`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                  backgroundRepeat: 'no-repeat',
+                  '&:hover': { borderColor: teamColor },
+                }}
               >
                 <CardActionArea component={Link} to={`/teams/${team.id}`}>
-                  <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 72, px: 1.5, py: 1 }}>
-                    <TeamEmblem team={team} size="sm" bare />
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <CardContent
+                    sx={cardView === 'square'
+                      ? {
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          aspectRatio: '1',
+                          gap: 1,
+                          px: 1,
+                          py: 1.5,
+                          textAlign: 'center',
+                        }
+                      : {
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1.5,
+                          minHeight: 72,
+                          px: 1.5,
+                          py: 1,
+                        }}
+                  >
+                    <TeamEmblem team={team} size={cardView === 'square' ? 'md' : 'sm'} bare />
+                    <Box sx={cardView === 'square' ? { minWidth: 0, width: '100%' } : { minWidth: 0, flex: 1 }}>
                       <Typography
                         component="h2"
                         variant="subtitle1"
@@ -168,9 +246,11 @@ export function TeamsPage() {
                           fontFamily: '"Hundred Display", sans-serif',
                           fontWeight: 400,
                           lineHeight: 1,
+                          color: '#FFFFFF',
                           textTransform: 'uppercase',
                           letterSpacing: '0.04em',
                           wordSpacing: '0.12em',
+                          textShadow: '0 1px 10px rgba(0, 0, 0, 0.35)',
                         }}
                         noWrap
                       >
@@ -179,15 +259,17 @@ export function TeamsPage() {
                       {secondName && (
                         <Typography
                           component="p"
-                          variant="body2"
+                          variant="subtitle1"
                           sx={{
                             mt: 0.15,
                             fontFamily: '"Hundred Display", sans-serif',
                             fontWeight: 400,
                             lineHeight: 1,
+                            color: '#FFFFFF',
                             textTransform: 'uppercase',
                             letterSpacing: '0.04em',
                             wordSpacing: '0.12em',
+                            textShadow: '0 1px 10px rgba(0, 0, 0, 0.35)',
                           }}
                           noWrap
                         >

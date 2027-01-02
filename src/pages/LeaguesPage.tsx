@@ -55,7 +55,19 @@ export function LeaguesPage() {
       <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2 }}>
         <Box>
           <Typography variant="overline" color="text.secondary">Competition directory</Typography>
-          <Typography component="h1" variant="h4" sx={{ mt: 0.5 }}>Leagues</Typography>
+          <Typography
+            component="h1"
+            variant="h4"
+            sx={{
+              mt: 0.5,
+              fontFamily: '"Hundred Display", sans-serif',
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              wordSpacing: '0.12em',
+            }}
+          >
+            Leagues
+          </Typography>
           <Typography color="text.secondary" sx={{ mt: 1 }}>
             Browse competitions, teams, and player rosters
           </Typography>
@@ -116,20 +128,38 @@ export function LeaguesPage() {
             <Card
               key={league.id}
               variant="outlined"
-              sx={{ transition: 'border-color 150ms ease', '&:hover': { borderColor: 'primary.main' } }}
+              sx={{
+                overflow: 'hidden',
+                backgroundImage: "url('/assets/player-detail-hero.png')",
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+                transition: 'border-color 150ms ease',
+                '&:hover': { borderColor: 'rgba(255, 255, 255, 0.75)' },
+              }}
             >
               <CardActionArea component={Link} to={`/leagues/${encodeURIComponent(league.code)}`} sx={{ height: '100%' }}>
                 <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 112 }}>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                     <NationalityFlag nationality={league.country} size="xs" />
-                      <Typography variant="caption" color="text.secondary" noWrap>{league.country}</Typography>
+                      <Typography variant="caption" noWrap sx={{ color: '#FFFFFF', textShadow: '0 1px 8px rgba(0,0,0,.45)' }}>{league.country}</Typography>
                     </Box>
-                    <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 600 }} noWrap>
+                    <Typography
+                      component="h2"
+                      variant="subtitle1"
+                      sx={{
+                        color: '#FFFFFF',
+                        fontFamily: '"Hundred Display", sans-serif',
+                        fontWeight: 400,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        wordSpacing: '0.12em',
+                        textShadow: '0 1px 10px rgba(0,0,0,.45)',
+                      }}
+                      noWrap
+                    >
                       {getDisplayCompetitionName(league.name)}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-                      {getDisplayCompetitionName(league.format)}
                     </Typography>
                   </Box>
                   <ArrowRight size={18} aria-hidden="true" />

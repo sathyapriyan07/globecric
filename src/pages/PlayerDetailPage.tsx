@@ -1818,7 +1818,16 @@ export function PlayerDetailPage() {
       {items.map((item) => (
         <div key={item.label} className="flex min-h-[68px] flex-col items-center justify-center gap-1 px-2 py-2 text-center">
           <span className="text-[10px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">{item.label}</span>
-          <span className="text-base font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">{item.value}</span>
+          <span
+            className="text-base font-normal text-[#1D1D1F] dark:text-[#F5F5F7]"
+            style={{
+              fontFamily: '"Hundred Display", sans-serif',
+              letterSpacing: '0.06em',
+              wordSpacing: '0.12em',
+            }}
+          >
+            {item.value}
+          </span>
         </div>
       ))}
     </div>
@@ -1879,7 +1888,15 @@ export function PlayerDetailPage() {
                 backgroundImage: 'none',
               }}
             >
-              <h1 className={`mb-2 pl-2 font-display text-lg font-bold leading-tight sm:text-2xl ${isDark ? 'text-white' : 'text-[#1D1D1F]'}`}>
+              <h1
+                className={`mb-2 pl-2 text-lg font-bold leading-tight sm:text-2xl ${isDark ? 'text-white' : 'text-[#1D1D1F]'}`}
+                style={{
+                  fontFamily: '"Hundred Display", sans-serif',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.04em',
+                  wordSpacing: '0.12em',
+                }}
+              >
                 {playerFullName}
               </h1>
               <dl className="grid w-full grid-cols-2">
@@ -1958,7 +1975,7 @@ export function PlayerDetailPage() {
 
       {activePageTab === 'overview' && (
         <section className="space-y-5">
-          {playerBio.trim() && <section className="border-b border-border pb-5"><h2 className="mb-2 text-xs font-bold">Biography</h2><p className={`text-left text-xs leading-snug text-muted-foreground ${isBiographyExpanded ? '' : 'line-clamp-3'}`}>{playerBio.trim()}</p><button type="button" onClick={() => setIsBiographyExpanded((expanded) => !expanded)} className="mt-1 text-xs font-semibold text-primary hover:underline">{isBiographyExpanded ? 'View less' : 'View more'}</button></section>}
+          {playerBio.trim() && <section className="border-b border-border pb-5"><h2 className="mb-2 text-sm font-semibold" style={{ fontFamily: '"Hundred Display", sans-serif', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Biography</h2><p className={`text-left text-xs leading-snug text-muted-foreground ${isBiographyExpanded ? '' : 'line-clamp-3'}`}>{playerBio.trim()}</p><button type="button" onClick={() => setIsBiographyExpanded((expanded) => !expanded)} className="mt-1 text-xs font-semibold text-primary hover:underline">{isBiographyExpanded ? 'View less' : 'View more'}</button></section>}
           {isPlayerAnalyticsError && (
             <Alert severity="error">
               Could not load player analytics.{' '}
@@ -1967,7 +1984,7 @@ export function PlayerDetailPage() {
           )}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <h2 className="text-sm font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]" style={{ fontFamily: '"Hundred Display", sans-serif', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Overall Stats <span className="ml-1 text-xs font-medium text-[#6E6E73] dark:text-[#A1A1AA]">{activeFormat}</span>
               </h2>
               {FormatSelector}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -19,6 +19,15 @@ import {
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTeams } from '../../hooks/useQueries';
 import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
+import {
+  fetchWikipediaPlayerInfo,
+  searchWikipediaArticles,
+  type WikipediaSearchResult,
+} from '../../lib/wikipediaPlayerInfo';
+import {
+  fetchWikipediaTeamSquad,
+  type WikipediaSquadPlayer,
+} from '../../lib/wikipediaTeamSquad';
 
 interface SquadPlayer {
   id: string;
@@ -39,6 +48,17 @@ interface TeamMatchResultYear {
   status: string | null;
   match_result: string | null;
   winning_team: string | null;
+}
+
+interface SquadImportCandidate {
+  name: string;
+  title: string;
+  existingPlayerId: string | null;
+  existingPlayerName?: string;
+  selected: boolean;
+  role?: 'WK' | 'BAT' | 'AR' | 'BOWL';
+  nationality?: string;
+  fullName?: string;
 }
 
 function quotePostgrestValue(value: string): string {
@@ -62,6 +82,69 @@ function getMatchResultYear(match: TeamMatchResultYear): number | null {
   return year ? Number(year[1]) : null;
 }
 
+function normalizePlayerName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function playerNameTokens(name: string): string[] {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+}
+
+function findExistingPlayer(
+  candidate: WikipediaSquadPlayer,
+  players: SquadPlayer[]
+): SquadPlayer | null {
+  const candidates = [candidate.title, candidate.name].map(normalizePlayerName);
+  for (const player of players) {
+    const playerNames = [player.name];
+    if (normalizePlayerName(player.name).length > 0) {
+      for (const candidateKey of candidates) {
+        if (normalizePlayerName(player.name) === candidateKey) return player;
+      }
+    }
+  }
+
+  const candidateTokens = [...new Set(playerNameTokens(candidate.title))]
+    .filter((token) => token.length > 1);
+  if (candidateTokens.length === 0) return null;
+
+  let bestMatch: { player: SquadPlayer; score: number } | null = null;
+  for (const player of players) {
+    const playerTokens = [...new Set(playerNameTokens(player.name))]
+      .filter((token) => token.length > 1);
+    if (playerTokens.length === 0) continue;
+
+    const candidateSet = new Set(candidateTokens);
+    const playerSet = new Set(playerTokens);
+    const shared = [...candidateSet].filter((token) => playerSet.has(token)).length;
+    let score =
+      (shared * 2) /
+      (candidateSet.size + playerSet.size);
+
+    if (
+      candidateTokens.length > 1 &&
+      playerTokens.length > 1 &&
+      candidateTokens[candidateTokens.length - 1] ===
+        playerTokens[playerTokens.length - 1] &&
+      candidateTokens[0][0] === playerTokens[0][0]
+    ) {
+      score = 1;
+    }
+
+    if (
+      score >= 0.75 &&
+      (!bestMatch || score > bestMatch.score)
+    ) {
+      bestMatch = { player, score };
+    }
+  }
+  return bestMatch?.player ?? null;
+}
+
 export function SquadsManager() {
   const queryClient = useQueryClient();
   const { data: teams = [], isLoading: teamsLoading, isError: teamsError, error: teamsLoadError } =
@@ -75,6 +158,20 @@ export function SquadsManager() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [wikipediaOpen, setWikipediaOpen] = useState(false);
+  const [wikipediaSearchQuery, setWikipediaSearchQuery] = useState('');
+  const [wikipediaSearchResults, setWikipediaSearchResults] = useState<WikipediaSearchResult[]>([]);
+  const [wikipediaSelectedTitle, setWikipediaSelectedTitle] = useState('');
+  const [wikipediaCandidates, setWikipediaCandidates] = useState<SquadImportCandidate[]>([]);
+  const [wikipediaSearching, setWikipediaSearching] = useState(false);
+  const [wikipediaLoadingCandidates, setWikipediaLoadingCandidates] = useState(false);
+  const [wikipediaImporting, setWikipediaImporting] = useState(false);
+  const [wikipediaNotice, setWikipediaNotice] = useState<{
+    type: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+  const wikipediaSearchRequestId = useRef(0);
+  const wikipediaCandidateRequestId = useRef(0);
   const {
     data: playerPages,
     isLoading: playersLoading,
@@ -342,6 +439,197 @@ export function SquadsManager() {
     }
   };
 
+  useEffect(() => {
+    if (wikipediaOpen) {
+      setWikipediaSearchQuery(
+        `${selectedTeam?.name ?? ''}${typeof year === 'number' ? ` ${year}` : ''}`.trim()
+      );
+    }
+  }, [wikipediaOpen, selectedTeam?.name, year]);
+
+  const searchWikipediaSquad = async () => {
+    const query = wikipediaSearchQuery.trim();
+    if (!query) {
+      setWikipediaNotice({ type: 'error', text: 'Enter a team and season to search Wikipedia.' });
+      return;
+    }
+
+    const requestId = ++wikipediaSearchRequestId.current;
+    wikipediaCandidateRequestId.current += 1;
+    setWikipediaSearching(true);
+    setWikipediaSearchResults([]);
+    setWikipediaSelectedTitle('');
+    setWikipediaCandidates([]);
+    setWikipediaNotice(null);
+    try {
+      const results = await searchWikipediaArticles(query);
+      if (requestId !== wikipediaSearchRequestId.current) return;
+      setWikipediaSearchResults(results);
+      if (results.length === 0) {
+        setWikipediaNotice({
+          type: 'info',
+          text: `No Wikipedia articles matched "${query}".`,
+        });
+      }
+    } catch (error) {
+      if (requestId !== wikipediaSearchRequestId.current) return;
+      setWikipediaNotice({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Could not search Wikipedia.',
+      });
+    } finally {
+      if (requestId === wikipediaSearchRequestId.current) setWikipediaSearching(false);
+    }
+  };
+
+  const loadWikipediaSquad = async (title: string) => {
+    const requestId = ++wikipediaCandidateRequestId.current;
+    setWikipediaSelectedTitle(title);
+    setWikipediaCandidates([]);
+    setWikipediaLoadingCandidates(true);
+    setWikipediaNotice(null);
+    try {
+      const [names, supabase] = await Promise.all([
+        fetchWikipediaTeamSquad(title),
+        Promise.resolve(getSupabase()),
+      ]);
+
+      const allPlayers: SquadPlayer[] = [];
+      const pageSize = 1000;
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from('players')
+          .select('id, name, role, nationality, is_active')
+          .order('name')
+          .range(from, from + pageSize - 1);
+        if (error) throw new Error(error.message);
+        allPlayers.push(...((data ?? []) as SquadPlayer[]));
+        if ((data ?? []).length < pageSize) break;
+      }
+      if (requestId !== wikipediaCandidateRequestId.current) return;
+
+      const byName = new Map(
+        allPlayers.map((player) => [normalizePlayerName(player.name), player])
+      );
+      const initialCandidates = names.map((candidate) => {
+        const exact =
+          byName.get(normalizePlayerName(candidate.title)) ??
+          byName.get(normalizePlayerName(candidate.name));
+        const existing = exact ?? findExistingPlayer(candidate, allPlayers);
+        return {
+          name: candidate.name,
+          title: candidate.title,
+          existingPlayerId: existing?.id ?? null,
+          existingPlayerName: existing?.name,
+          selected: true,
+        };
+      });
+      setWikipediaCandidates(initialCandidates);
+
+      void Promise.all(
+        initialCandidates.map(async (candidate) => {
+          if (candidate.existingPlayerId) return candidate;
+          try {
+            const details = await fetchWikipediaPlayerInfo(candidate.title);
+            return {
+              ...candidate,
+              name: candidate.name,
+              title: candidate.title,
+              fullName: details.fullName,
+              role: details.role ?? undefined,
+              nationality: details.nationality ?? undefined,
+            };
+          } catch {
+            return candidate;
+          }
+        })
+      ).then((enrichedCandidates) => {
+        if (requestId === wikipediaCandidateRequestId.current) {
+          setWikipediaCandidates(enrichedCandidates);
+        }
+      });
+    } catch (error) {
+      if (requestId !== wikipediaCandidateRequestId.current) return;
+      setWikipediaNotice({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Could not read the squad from Wikipedia.',
+      });
+    } finally {
+      if (requestId === wikipediaCandidateRequestId.current) {
+        setWikipediaLoadingCandidates(false);
+      }
+    }
+  };
+
+  const importWikipediaSquad = async () => {
+    const selected = wikipediaCandidates.filter((candidate) => candidate.selected);
+    if (!teamId || typeof year !== 'number') {
+      setWikipediaNotice({ type: 'error', text: 'Select a team and season first.' });
+      return;
+    }
+    if (selected.length === 0) {
+      setWikipediaNotice({ type: 'error', text: 'Select at least one player to import.' });
+      return;
+    }
+
+    setWikipediaImporting(true);
+    setWikipediaNotice(null);
+    try {
+      const supabase = getSupabase();
+      const importedIds: string[] = [];
+      let createdCount = 0;
+
+      for (const candidate of selected) {
+        if (candidate.existingPlayerId) {
+          importedIds.push(candidate.existingPlayerId);
+          continue;
+        }
+
+        const { data, error } = await supabase
+          .from('players')
+          .insert({
+            team_id: teamId,
+            league_id: selectedTeam?.league_id ?? null,
+            name: candidate.fullName || candidate.title || candidate.name,
+            role: candidate.role ?? 'BAT',
+            nationality: candidate.nationality || 'Unknown',
+            is_overseas: false,
+            credits: 8.5,
+            is_active: true,
+          })
+          .select('id')
+          .single();
+        if (error) throw new Error(error.message);
+        if (data?.id) {
+          importedIds.push(String(data.id));
+          createdCount += 1;
+        }
+      }
+
+      setDraftPlayerIds((current) =>
+        [...new Set([...current, ...importedIds])]
+      );
+      setSaveError(null);
+      setSaveNotice(null);
+      await queryClient.invalidateQueries({ queryKey: ['admin-squad-selected-players'] });
+      await queryClient.invalidateQueries({ queryKey: ['admin-squad-players'] });
+      await queryClient.invalidateQueries({ queryKey: ['players'] });
+      setWikipediaNotice({
+        type: 'success',
+        text: `Imported ${importedIds.length} player${importedIds.length === 1 ? '' : 's'}${
+          createdCount > 0 ? ` (${createdCount} newly created)` : ''
+        } to the draft. Click Save squad to apply it.`,
+      });
+    } catch (error) {
+      setWikipediaNotice({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Could not import the Wikipedia squad.',
+      });
+    } finally {
+      setWikipediaImporting(false);
+    }
+  };
+
   const loading = teamsLoading || seasonsLoading || matchYearsLoading;
   const loadError = teamsError
     ? teamsLoadError
@@ -369,47 +657,201 @@ export function SquadsManager() {
       {saveNotice && <Alert severity="success">{saveNotice}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 2 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <FormControl fullWidth>
-            <InputLabel id="squad-team-label">Team</InputLabel>
-            <Select
-              labelId="squad-team-label"
-              label="Team"
-              value={teamId}
-              onChange={(event) => {
-                setTeamId(event.target.value);
-                setYear('');
-                setSaveError(null);
-                setSaveNotice(null);
-              }}
+        <Stack spacing={2}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <FormControl fullWidth>
+              <InputLabel id="squad-team-label">Team</InputLabel>
+              <Select
+                labelId="squad-team-label"
+                label="Team"
+                value={teamId}
+                onChange={(event) => {
+                  setTeamId(event.target.value);
+                  setYear('');
+                  setSaveError(null);
+                  setSaveNotice(null);
+                  setWikipediaCandidates([]);
+                  setWikipediaSearchResults([]);
+                  setWikipediaSelectedTitle('');
+                  setWikipediaNotice(null);
+                }}
+              >
+                {teams.map((team) => (
+                  <MenuItem key={team.id} value={team.id}>
+                    {team.name} ({team.short_code})
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl sx={{ width: { xs: '100%', sm: 180 } }}>
+              <InputLabel id="squad-year-label">Season year</InputLabel>
+              <Select
+                labelId="squad-year-label"
+                label="Season year"
+                value={year}
+                disabled={availableYears.length === 0 || matchYearsLoading || seasonsLoading}
+                onChange={(event) => {
+                  setYear(Number(event.target.value));
+                  setSaveError(null);
+                  setSaveNotice(null);
+                  setWikipediaCandidates([]);
+                  setWikipediaSearchResults([]);
+                  setWikipediaSelectedTitle('');
+                  setWikipediaNotice(null);
+                }}
+              >
+                {availableYears.map((availableYear) => (
+                  <MenuItem key={availableYear} value={availableYear}>
+                    {availableYear}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <Button
+              variant="outlined"
+              sx={{ alignSelf: { xs: 'stretch', sm: 'center' }, whiteSpace: 'nowrap' }}
+              onClick={() => setWikipediaOpen((open) => !open)}
+              disabled={!teamId || typeof year !== 'number'}
             >
-              {teams.map((team) => (
-                <MenuItem key={team.id} value={team.id}>
-                  {team.name} ({team.short_code})
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <FormControl sx={{ width: { xs: '100%', sm: 180 } }}>
-            <InputLabel id="squad-year-label">Season year</InputLabel>
-            <Select
-              labelId="squad-year-label"
-              label="Season year"
-              value={year}
-              disabled={availableYears.length === 0 || matchYearsLoading || seasonsLoading}
-              onChange={(event) => {
-                setYear(Number(event.target.value));
-                setSaveError(null);
-                setSaveNotice(null);
-              }}
-            >
-              {availableYears.map((availableYear) => (
-                <MenuItem key={availableYear} value={availableYear}>
-                  {availableYear}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              {wikipediaOpen ? 'Hide Wikipedia import' : 'Import from Wikipedia'}
+            </Button>
+          </Stack>
+
+          {wikipediaOpen && (
+            <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
+                Import squad from Wikipedia
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                Search for a team season article, then review names before adding them to the squad draft.
+              </Typography>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Wikipedia team and season"
+                  value={wikipediaSearchQuery}
+                  onChange={(event) => setWikipediaSearchQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void searchWikipediaSquad();
+                  }}
+                />
+                <Button
+                  variant="outlined"
+                  onClick={() => void searchWikipediaSquad()}
+                  disabled={wikipediaSearching}
+                  sx={{ whiteSpace: 'nowrap' }}
+                >
+                  {wikipediaSearching ? 'Searching…' : 'Search Wikipedia'}
+                </Button>
+              </Stack>
+
+              {wikipediaSearchResults.length > 0 && (
+                <Box sx={{ mt: 1.5 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    Wikipedia articles
+                  </Typography>
+                  <List disablePadding>
+                    {wikipediaSearchResults.map((result) => (
+                      <ListItem
+                        key={result.title}
+                        disablePadding
+                        sx={{ borderBottom: 1, borderColor: 'divider' }}
+                      >
+                        <Box
+                          component="button"
+                          type="button"
+                          onClick={() => void loadWikipediaSquad(result.title)}
+                          sx={{
+                            width: '100%',
+                            textAlign: 'left',
+                            border: 0,
+                            background: 'transparent',
+                            cursor: 'pointer',
+                            px: 1,
+                            py: 1,
+                            color: 'text.primary',
+                          }}
+                        >
+                          <Typography sx={{ fontWeight: 600 }}>{result.title}</Typography>
+                        </Box>
+                      </ListItem>
+                    ))}
+                  </List>
+                </Box>
+              )}
+
+              {wikipediaLoadingCandidates && (
+                <Box role="status" sx={{ display: 'grid', placeItems: 'center', p: 3 }}>
+                  <CircularProgress size={24} />
+                </Box>
+              )}
+
+              {!wikipediaLoadingCandidates && wikipediaCandidates.length > 0 && (
+                <Box sx={{ mt: 1.5 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    {wikipediaCandidates.length} player
+                    {wikipediaCandidates.length === 1 ? '' : 's'} found in {wikipediaSelectedTitle}
+                  </Typography>
+                  <List disablePadding sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                    {wikipediaCandidates.map((candidate, index) => (
+                      <ListItem
+                        key={`${candidate.name}-${index}`}
+                        disablePadding
+                        divider
+                        sx={{ px: 1 }}
+                      >
+                        <Checkbox
+                          checked={candidate.selected}
+                          onChange={() =>
+                            setWikipediaCandidates((current) =>
+                              current.map((item, itemIndex) =>
+                                itemIndex === index
+                                  ? { ...item, selected: !item.selected }
+                                  : item
+                              )
+                            )
+                          }
+                          disabled={wikipediaImporting}
+                        />
+                        <Box>
+                          <Typography sx={{ fontWeight: 600 }}>{candidate.name}</Typography>
+                          {candidate.name !== candidate.title && (
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              Wikipedia article: {candidate.title}
+                            </Typography>
+                          )}
+                          <Typography variant="caption" color="text.secondary">
+                            {candidate.existingPlayerId
+                              ? `Linked to ${candidate.existingPlayerName ?? 'existing player'}`
+                              : 'New player will be created'}
+                          </Typography>
+                        </Box>
+                      </ListItem>
+                    ))}
+                  </List>
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
+                    <Button
+                      variant="contained"
+                      onClick={() => void importWikipediaSquad()}
+                      disabled={wikipediaImporting}
+                    >
+                      {wikipediaImporting ? 'Importing…' : 'Add selected players'}
+                    </Button>
+                  </Box>
+                </Box>
+              )}
+
+              {wikipediaNotice && (
+                <Alert
+                  severity={wikipediaNotice.type === 'info' ? 'info' : wikipediaNotice.type}
+                  sx={{ mt: 1.5 }}
+                >
+                  {wikipediaNotice.text}
+                </Alert>
+              )}
+            </Box>
+          )}
         </Stack>
       </Paper>
 

@@ -4,9 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Inter", sans-serif;
-  --font-sans: "Inter", sans-serif;
-  --font-mono: "Inter", sans-serif;
+  --font-display: "Bricolage Grotesque", sans-serif;
+  --font-sans: "Bricolage Grotesque", sans-serif;
+  --font-mono: "Bricolage Grotesque", sans-serif;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -699,7 +699,7 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
   --portal-divider: #e1e5e1;
   --portal-accent: #073b2d;
   --portal-nav: rgba(255, 255, 255, 0.96);
-  --portal-font-body: "Inter", sans-serif;
+  --portal-font-body: "Bricolage Grotesque", sans-serif;
   --portal-type-2xs: 0.625rem;
   --portal-type-xs: 0.6875rem;
   --portal-type-sm: 0.75rem;

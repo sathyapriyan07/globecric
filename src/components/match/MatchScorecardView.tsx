@@ -86,7 +86,15 @@ function PerformerCard({
         className="h-11 w-11 shrink-0 rounded-full bg-[#E8ECE8] object-cover dark:bg-[#252B27]"
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-[#1B2822] dark:text-[#F0F2EF]">
+        <div
+          className="truncate text-sm font-medium text-[#1B2822] dark:text-[#F0F2EF]"
+          style={{
+            fontFamily: '"Hundred Display", sans-serif',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            wordSpacing: '0.12em',
+          }}
+        >
           {playerId ? (
             <Link to={`/players/${playerId}`} className="hover:text-[#073B2D] hover:underline dark:hover:text-white">
               {name}

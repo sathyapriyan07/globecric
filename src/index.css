@@ -774,15 +774,15 @@ html.dark [class~="divide-black/[0.06]"] > :not(:last-child) {
 }
 
 .dark {
-  --portal-canvas: #101412;
-  --portal-surface: #171c19;
-  --portal-surface-raised: #202722;
-  --portal-text: #f0f2ef;
-  --portal-text-secondary: #a9b2ab;
-  --portal-text-muted: #a9b2ab;
-  --portal-divider: rgba(225, 233, 226, 0.12);
+  --portal-canvas: #000000;
+  --portal-surface: #000000;
+  --portal-surface-raised: #0a0a0a;
+  --portal-text: #ffffff;
+  --portal-text-secondary: #b5b5b5;
+  --portal-text-muted: #a0a0a0;
+  --portal-divider: rgba(255, 255, 255, 0.14);
   --portal-accent: #75a98c;
-  --portal-nav: rgba(16, 20, 18, 0.96);
+  --portal-nav: rgba(0, 0, 0, 0.96);
   --portal-shadow: none;
   --team-hero-gradient-top-opacity: 0.48;
   --team-hero-gradient-mid-opacity: 0.24;

@@ -17,8 +17,8 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
         main: isDark ? '#A9B2AB' : '#78827B',
       },
       background: {
-        default: isDark ? '#101412' : '#F5F6F3',
-        paper: isDark ? '#171C19' : '#FFFFFF',
+        default: isDark ? '#000000' : '#F5F6F3',
+        paper: isDark ? '#000000' : '#FFFFFF',
       },
       text: {
         primary: isDark ? '#F0F2EF' : '#1B2822',
@@ -73,7 +73,7 @@ export function createGlobeCricTheme(mode: 'light' | 'dark') {
       MuiCssBaseline: {
         styleOverrides: {
           body: {
-            backgroundColor: isDark ? '#101412' : '#F5F6F3',
+            backgroundColor: isDark ? '#000000' : '#F5F6F3',
             color: isDark ? '#F0F2EF' : '#1B2822',
             fontFamily: appFontFamily,
           },

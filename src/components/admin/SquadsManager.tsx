@@ -16,57 +16,223 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useQueryClient } from '@tanstack/react-query';
-import { getSupabase } from '../../lib/supabase';
-import { usePlayers, useTeams } from '../../hooks/useQueries';
-import type { Player } from '../../types/database';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTeams } from '../../hooks/useQueries';
+import { getSupabase, isSupabaseConfigured } from '../../lib/supabase';
 
-function getPlayerTeamSeasons(player: Player, teamId: string): number[] {
-  return player.teams?.find((team) => team.id === teamId)?.seasons ?? [];
+interface SquadPlayer {
+  id: string;
+  name: string;
+  role: string;
+  nationality: string;
+  is_active: boolean;
+}
+
+interface TeamPlayerSeasons {
+  player_id: string;
+  seasons: number[];
+}
+
+interface TeamMatchResultYear {
+  season: string | null;
+  match_date: string | null;
+  status: string | null;
+  match_result: string | null;
+  winning_team: string | null;
+}
+
+function quotePostgrestValue(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+function getMatchResultYear(match: TeamMatchResultYear): number | null {
+  if (
+    match.status !== 'Completed' &&
+    !match.match_result?.trim() &&
+    !match.winning_team?.trim()
+  ) {
+    return null;
+  }
+  const year = (match.match_date ?? '').match(/^(\d{4})/) ??
+    (match.season ?? '').match(/(\d{4})/);
+  return year ? Number(year[1]) : null;
 }
 
 export function SquadsManager() {
   const queryClient = useQueryClient();
   const { data: teams = [], isLoading: teamsLoading, isError: teamsError, error: teamsLoadError } =
     useTeams(undefined, false);
-  const {
-    data: players = [],
-    isLoading: playersLoading,
-    isError: playersError,
-    error: playersLoadError,
-  } = usePlayers(undefined, false);
   const [teamId, setTeamId] = useState('');
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState<number | ''>('');
   const [search, setSearch] = useState('');
+  const [deferredSearch, setDeferredSearch] = useState('');
+  const [playerPageIndex, setPlayerPageIndex] = useState(0);
   const [draftPlayerIds, setDraftPlayerIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const {
+    data: playerPages,
+    isLoading: playersLoading,
+    isError: playersError,
+    error: playersLoadError,
+    hasNextPage: hasMorePlayers,
+    fetchNextPage: fetchMorePlayers,
+    isFetchingNextPage: fetchingMorePlayers,
+  } = useInfiniteQuery<SquadPlayer[]>({
+    queryKey: ['admin-squad-players', deferredSearch],
+    enabled: isSupabaseConfigured,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const supabase = getSupabase();
+      const pageSize = 100;
+      const offset = typeof pageParam === 'number' ? pageParam : 0;
+      let query = supabase
+        .from('players')
+        .select('id, name, role, nationality, is_active')
+        .order('name')
+        .order('id')
+        .range(offset, offset + pageSize - 1);
+
+      if (deferredSearch) {
+        const pattern = quotePostgrestValue(`%${escapeLikePattern(deferredSearch)}%`);
+        query = query.or(
+          `name.ilike.${pattern},nationality.ilike.${pattern},role.ilike.${pattern}`
+        );
+      }
+
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SquadPlayer[];
+    },
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.length === 100 ? pages.length * 100 : undefined,
+  });
+  const players = useMemo(() => playerPages?.pages.flat() ?? [], [playerPages]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDeferredSearch(search.trim().toLowerCase()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setPlayerPageIndex(0);
+  }, [deferredSearch]);
 
   useEffect(() => {
     if (!teamId && teams.length > 0) setTeamId(teams[0].id);
   }, [teamId, teams]);
 
-  const availableYears = useMemo(() => {
-    const years = new Set<number>([new Date().getFullYear()]);
-    if (teamId) {
-      for (const player of players) {
-        const team = player.teams?.find((playerTeam) => playerTeam.id === teamId);
-        for (const playerYear of team?.seasons ?? []) {
-          if (Number.isInteger(playerYear) && playerYear >= 1900 && playerYear <= 2200) {
-            years.add(playerYear);
-          }
-        }
+  const selectedTeam = teams.find((team) => team.id === teamId);
+  const {
+    data: teamSeasonRows = [],
+    isLoading: seasonsLoading,
+    error: seasonsLoadError,
+  } = useQuery<TeamPlayerSeasons[]>({
+    queryKey: ['admin-squad-team-seasons', teamId],
+    enabled: isSupabaseConfigured && Boolean(teamId),
+    queryFn: async () => {
+      const supabase = getSupabase();
+      const pageSize = 1000;
+      const allRows: TeamPlayerSeasons[] = [];
+
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from('player_teams')
+          .select('player_id, seasons')
+          .eq('team_id', teamId)
+          .order('player_id')
+          .range(from, from + pageSize - 1);
+        if (error) throw new Error(error.message);
+        allRows.push(
+          ...((data ?? []).map((row) => ({
+            player_id: String(row.player_id),
+            seasons: Array.isArray(row.seasons)
+              ? row.seasons.filter((value): value is number => typeof value === 'number')
+              : [],
+          })) as TeamPlayerSeasons[])
+        );
+        if ((data ?? []).length < pageSize) break;
       }
+
+      return allRows;
+    },
+  });
+
+  const {
+    data: teamMatchResultRows = [],
+    isLoading: matchYearsLoading,
+    error: matchYearsLoadError,
+  } = useQuery<TeamMatchResultYear[]>({
+    queryKey: [
+      'admin-squad-match-result-years',
+      teamId,
+      selectedTeam?.name,
+      selectedTeam?.short_code,
+    ],
+    enabled: isSupabaseConfigured && Boolean(teamId && selectedTeam),
+    queryFn: async () => {
+      if (!selectedTeam) return [];
+      const supabase = getSupabase();
+      const pageSize = 1000;
+      const teamNames = [...new Set([selectedTeam.name, selectedTeam.short_code].filter(Boolean))];
+      const teamFilters = [
+        `home_team_id.eq.${teamId}`,
+        `away_team_id.eq.${teamId}`,
+        ...teamNames.flatMap((name) => [
+          `home_team_name.ilike.${quotePostgrestValue(name)}`,
+          `away_team_name.ilike.${quotePostgrestValue(name)}`,
+        ]),
+      ];
+      const allRows: TeamMatchResultYear[] = [];
+
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from('matches')
+          .select('season, match_date, status, match_result, winning_team')
+          .or(teamFilters.join(','))
+          .order('id')
+          .range(from, from + pageSize - 1);
+        if (error) throw new Error(error.message);
+        allRows.push(...((data ?? []) as TeamMatchResultYear[]));
+        if ((data ?? []).length < pageSize) break;
+      }
+
+      return allRows;
+    },
+  });
+
+  const availableYears = useMemo(() => {
+    const years = new Set<number>();
+    for (const match of teamMatchResultRows) {
+      const matchYear = getMatchResultYear(match);
+      if (matchYear !== null) years.add(matchYear);
     }
     return [...years].sort((a, b) => b - a);
-  }, [players, teamId]);
+  }, [teamMatchResultRows]);
+  const seasonsByPlayer = useMemo(
+    () => new Map(teamSeasonRows.map((row) => [row.player_id, row.seasons])),
+    [teamSeasonRows]
+  );
   const currentSquadIds = useMemo(() => {
-    if (!teamId) return [];
-    return players
-      .filter((player) => getPlayerTeamSeasons(player, teamId).includes(year))
-      .map((player) => player.id);
-  }, [players, teamId, year]);
+    if (!teamId || typeof year !== 'number') return [];
+    return teamSeasonRows
+      .filter((row) => row.seasons.includes(year))
+      .map((row) => row.player_id);
+  }, [teamId, teamSeasonRows, year]);
+
+  useEffect(() => {
+    if (matchYearsLoading || seasonsLoading) return;
+    if (availableYears.length === 0) {
+      setYear('');
+    } else if (typeof year !== 'number' || !availableYears.includes(year)) {
+      setYear(availableYears[0]);
+    }
+  }, [availableYears, matchYearsLoading, seasonsLoading, year]);
 
   useEffect(() => {
     setDraftPlayerIds(currentSquadIds);
@@ -76,30 +242,22 @@ export function SquadsManager() {
   const currentSet = useMemo(() => new Set(currentSquadIds), [currentSquadIds]);
   const hasChanges =
     draftSet.size !== currentSet.size || [...draftSet].some((id) => !currentSet.has(id));
-  const filteredPlayers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return players.filter(
-      (player) =>
-        !query ||
-        player.name.toLowerCase().includes(query) ||
-        (player.full_name ?? '').toLowerCase().includes(query) ||
-        player.nationality.toLowerCase().includes(query) ||
-        player.role.toLowerCase().includes(query)
-    );
-  }, [players, search]);
+  const visiblePlayers = players.slice(playerPageIndex * 100, (playerPageIndex + 1) * 100);
+  const hasLoadedNextPlayerPage = (playerPageIndex + 1) * 100 < players.length;
 
   const togglePlayer = (playerId: string) => {
     setSaveError(null);
     setSaveNotice(null);
-    setDraftPlayerIds((current) =>
-      current.includes(playerId)
-        ? current.filter((id) => id !== playerId)
-        : [...current, playerId]
-    );
+    setDraftPlayerIds((current) => {
+      const next = new Set(current);
+      if (next.has(playerId)) next.delete(playerId);
+      else next.add(playerId);
+      return [...next];
+    });
   };
 
   const saveSquad = async () => {
-    if (!teamId || saving || !hasChanges) return;
+    if (!teamId || typeof year !== 'number' || saving || !hasChanges) return;
     setSaving(true);
     setSaveError(null);
     setSaveNotice(null);
@@ -108,20 +266,22 @@ export function SquadsManager() {
     const upserts: Array<{ player_id: string; team_id: string; seasons: number[] }> = [];
     const deletePlayerIds: string[] = [];
 
-    for (const player of players) {
-      const existingSeasons = getPlayerTeamSeasons(player, teamId);
-      const wasSelected = existingSeasons.includes(year);
-      const shouldBeSelected = selected.has(player.id);
-      if (wasSelected === shouldBeSelected) continue;
+    for (const playerId of selected) {
+      if (currentSet.has(playerId)) continue;
+      const existingSeasons = seasonsByPlayer.get(playerId) ?? [];
+      const seasons = [...new Set([...existingSeasons, year])].sort((a, b) => a - b);
+      upserts.push({ player_id: playerId, team_id: teamId, seasons });
+    }
 
-      const seasons = shouldBeSelected
-        ? [...new Set([...existingSeasons, year])].sort((a, b) => a - b)
-        : existingSeasons.filter((existingYear) => existingYear !== year);
-
+    for (const playerId of currentSet) {
+      if (selected.has(playerId)) continue;
+      const seasons = (seasonsByPlayer.get(playerId) ?? []).filter(
+        (existingYear) => existingYear !== year
+      );
       if (seasons.length > 0) {
-        upserts.push({ player_id: player.id, team_id: teamId, seasons });
+        upserts.push({ player_id: playerId, team_id: teamId, seasons });
       } else {
-        deletePlayerIds.push(player.id);
+        deletePlayerIds.push(playerId);
       }
     }
 
@@ -142,9 +302,11 @@ export function SquadsManager() {
         if (error) throw new Error(error.message);
       }
 
+      await queryClient.invalidateQueries({ queryKey: ['admin-squad-team-seasons', teamId] });
       await queryClient.invalidateQueries({ queryKey: ['players'] });
       setSaveNotice(`Saved ${draftSet.size} player${draftSet.size === 1 ? '' : 's'} for ${year}.`);
     } catch (error) {
+      await queryClient.invalidateQueries({ queryKey: ['admin-squad-team-seasons', teamId] });
       await queryClient.invalidateQueries({ queryKey: ['players'] });
       const message = error instanceof Error ? error.message : 'Unable to save this squad.';
       setSaveError(
@@ -157,8 +319,12 @@ export function SquadsManager() {
     }
   };
 
-  const loading = teamsLoading || playersLoading;
-  const loadError = teamsError ? teamsLoadError : playersLoadError;
+  const loading = teamsLoading || playersLoading || seasonsLoading || matchYearsLoading;
+  const loadError = teamsError
+    ? teamsLoadError
+    : playersError
+      ? playersLoadError
+      : seasonsLoadError ?? matchYearsLoadError;
 
   return (
     <Stack spacing={2}>
@@ -187,6 +353,7 @@ export function SquadsManager() {
               value={teamId}
               onChange={(event) => {
                 setTeamId(event.target.value);
+                setYear('');
                 setSaveError(null);
                 setSaveNotice(null);
               }}
@@ -204,6 +371,7 @@ export function SquadsManager() {
               labelId="squad-year-label"
               label="Season year"
               value={year}
+              disabled={availableYears.length === 0 || matchYearsLoading || seasonsLoading}
               onChange={(event) => {
                 setYear(Number(event.target.value));
                 setSaveError(null);
@@ -223,6 +391,9 @@ export function SquadsManager() {
       {!teamsLoading && teams.length === 0 && (
         <Alert severity="info">Create a team before adding a squad.</Alert>
       )}
+      {!loading && teamId && availableYears.length === 0 && (
+        <Alert severity="info">No match-result years are available for this team.</Alert>
+      )}
 
       <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
         <Stack
@@ -235,7 +406,7 @@ export function SquadsManager() {
               {draftSet.size} selected
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Squad for               {teams.find((team) => team.id === teamId)?.name ?? 'selected team'} · {year}
+              Squad for {selectedTeam?.name ?? 'selected team'} · {year || 'Select a year'}
             </Typography>
           </Box>
           <Stack direction="row" spacing={1}>
@@ -255,54 +426,104 @@ export function SquadsManager() {
           </Stack>
         </Stack>
 
-        {loading ? (
+        {playersLoading ? (
           <Box role="status" sx={{ display: 'grid', placeItems: 'center', p: 5 }}>
             <CircularProgress size={28} />
           </Box>
         ) : (
-          <List disablePadding>
-            {filteredPlayers.map((player) => (
-              <ListItem
-                key={player.id}
-                disablePadding
-                divider
-              >
-                <Box
-                  component="label"
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
-                    width: '100%',
-                    py: 1.25,
-                    pl: 2,
-                    pr: 7,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Checkbox
-                    checked={draftSet.has(player.id)}
-                    onChange={() => togglePlayer(player.id)}
-                    aria-label={`Include ${player.name} in this squad`}
-                  />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 600 }} noWrap>{player.name}</Typography>
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {player.role} · {player.nationality}
-                      {!player.is_active ? ' · Inactive' : ''}
-                    </Typography>
+          <>
+            <List disablePadding>
+              {visiblePlayers.map((player) => (
+                <ListItem key={player.id} disablePadding divider>
+                  <Box
+                    component="label"
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
+                      width: '100%',
+                      py: 1.25,
+                      pl: 2,
+                      pr: 7,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Checkbox
+                      checked={draftSet.has(player.id)}
+                      onChange={() => togglePlayer(player.id)}
+                      disabled={
+                        !teamId ||
+                        typeof year !== 'number' ||
+                        seasonsLoading ||
+                        matchYearsLoading ||
+                        saving
+                      }
+                      aria-label={`Include ${player.name} in this squad`}
+                    />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 600 }} noWrap>
+                        {player.name}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" noWrap>
+                        {player.role} · {player.nationality}
+                        {!player.is_active ? ' · Inactive' : ''}
+                      </Typography>
+                    </Box>
                   </Box>
-                </Box>
-              </ListItem>
-            ))}
-            {filteredPlayers.length === 0 && (
-              <ListItem>
-                <Typography color="text.secondary">
-                  {players.length === 0 ? 'No players available.' : 'No players match your search.'}
-                </Typography>
-              </ListItem>
+                </ListItem>
+              ))}
+              {players.length === 0 && !playersLoading && (
+                <ListItem>
+                  <Typography color="text.secondary">
+                    {deferredSearch ? 'No players match your search.' : 'No players available.'}
+                  </Typography>
+                </ListItem>
+              )}
+            </List>
+            {(playerPageIndex > 0 || hasLoadedNextPlayerPage || hasMorePlayers) && (
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  gap: 1,
+                  borderTop: 1,
+                  borderColor: 'divider',
+                  p: 1.5,
+                }}
+              >
+                {playerPageIndex > 0 && (
+                  <Button onClick={() => setPlayerPageIndex((index) => index - 1)} size="small">
+                    Previous 100
+                  </Button>
+                )}
+                {(hasLoadedNextPlayerPage || hasMorePlayers) && (
+                  <Button
+                    disabled={fetchingMorePlayers}
+                    onClick={async () => {
+                      if (hasLoadedNextPlayerPage) {
+                        setPlayerPageIndex((index) => index + 1);
+                        return;
+                      }
+                      if (hasMorePlayers) {
+                        const result = await fetchMorePlayers();
+                        const newPage = result.data?.pages[result.data.pages.length - 1];
+                        if (!result.isError && newPage && newPage.length > 0) {
+                          setPlayerPageIndex((index) => index + 1);
+                        }
+                      }
+                    }}
+                    size="small"
+                  >
+                    {fetchingMorePlayers
+                      ? 'Loading players…'
+                      : hasLoadedNextPlayerPage
+                        ? 'Next 100'
+                        : 'Load next 100'}
+                  </Button>
+                )}
+              </Box>
             )}
-          </List>
+          </>
         )}
       </Paper>
     </Stack>
